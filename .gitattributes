@@ -1,0 +1,8 @@
+* -text
+*.rs text eol=lf
+*.md text eol=lf
+*.toml text eol=lf
+*.ps1 text eol=crlf
+*.webp binary
+*.exe binary
+*.dll binary

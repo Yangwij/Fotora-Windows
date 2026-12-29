@@ -1,0 +1,13 @@
+/src-tauri/target/
+/src-tauri/gen/
+/tools/dng-worker/target/
+/dist/
+*.pt
+*.pth
+*.onnx
+*.safetensors
+*.ckpt
+*.log
+.env
+node_modules/
+__pycache__/

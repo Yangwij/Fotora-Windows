@@ -1,0 +1,7 @@
+{
+  "productName": "Fotora Base",
+  "identifier": "com.fotora.sharpbase",
+  "build": {},
+  "app": { "windows": [] },
+  "bundle": { "active": false, "icon": ["../assets/fotora.ico"] }
+}

@@ -1,0 +1,277 @@
+#spaceStatus:not(:empty) {
+  position: absolute;
+  bottom: 14%;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9;
+  border-radius: 22px;
+  padding: 9px 16px;
+  pointer-events: none;
+  font-size: 13px;
+  color: white;
+  background: #17191dcc;
+  backdrop-filter: blur(16px);
+}
+.spatial-view {
+  position: absolute;
+  pointer-events: none;
+  z-index: 1;
+  animation: spaceIn 0.35s ease;
+}
+@keyframes spaceIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.is-zoomed .spatial-view,
+.viewer-photo:has(.viewer-live-video.is-playing) .spatial-view {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .spatial-view {
+    animation: none;
+  }
+}
+.viewer-photo-switch-out .spatial-view {
+  display: none;
+}
+/* Keep each anchor fixed. The backdrop extends behind the active button. */
+#viewerEditZone {
+  --spatial-right: calc(var(--viewer-edit-gap) + 40px);
+  --spatial-glass: rgba(29,31,36,.78);
+  --spatial-outline: inset 0 0 0 1px #ffffff28, 0 4px 14px #0002;
+}
+#viewerEditZone:has(#spaceCompare.is-open) { width: min(100%, 254px); }
+:is(#viewerEditZone,#viewerExitZone) .viewer-edit-button {
+  transform: none;
+  transition: opacity 160ms ease, background-color 150ms ease, visibility 0s 160ms;
+}
+:is(#viewerEditZone,#viewerExitZone).is-visible .viewer-edit-button { transition-delay: 0s; }
+#spaceToggle { z-index: 12; }
+#viewerEditZone #spaceToggle { right: var(--spatial-right); }
+
+#viewerEditZone #spaceToggle[aria-pressed=true] {
+  color: white;
+  background: var(--accent);
+  box-shadow: inset 0 1px 1px #ffffff38, 0 2px 6px #0002;
+  border-color: #ffffff38;
+}
+#viewerEditZone #spacePlay[aria-pressed=true] svg {
+  color: color-mix(in srgb, var(--accent) 52%, white);
+}
+:root:is([data-color-theme="mist"],[data-color-theme="warm"],[data-color-theme="claude"])[data-color-mode="dark"]
+  #viewerEditZone #spaceToggle[aria-pressed=true] { color: #151719; }
+@media (prefers-color-scheme: dark) {
+  :root:is([data-color-theme="mist"],[data-color-theme="warm"],[data-color-theme="claude"])[data-color-mode="auto"]
+    #viewerEditZone #spaceToggle[aria-pressed=true] { color: #151719; }
+}
+#spaceCompare:not([hidden]) {
+  position: absolute;
+  z-index: 10;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  color: white;
+  background: var(--spatial-glass);
+  backdrop-filter: blur(18px) saturate(1.25);
+  border-radius: 21px;
+  box-shadow: var(--spatial-outline);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 160ms ease, visibility 0s 160ms;
+}
+#spaceCompare:not([hidden]) {
+  top: calc(var(--viewer-edit-gap) - 3px);
+  right: calc(var(--spatial-right) - 3px);
+  width: max-content;
+  height: 38px;
+  gap: 2px;
+  padding: 4px 41px 4px 4px;
+  transform-origin: right center;
+}
+.viewer-edit-zone.is-visible #spaceCompare.is-open:not([hidden]) {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition-delay: 0s;
+}
+#spaceCompare button {
+  display: grid;
+  place-items: center;
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  height: 30px;
+  width: clamp(42px, 6vw, 53px);
+  white-space: nowrap;
+  font: inherit;
+  font-size: 12px;
+  color: white;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  cursor: pointer;
+  background: transparent;
+  transition: color 150ms ease, background-color 150ms ease;
+}
+#spaceCompare button[hidden] { display:none; }
+#spaceCompare button:not(#spacePlay) { width: auto; padding-inline: 12px; font-size: 12px; font-weight: 600; }
+#spaceCompare #spacePlay { width:30px; margin-right: 3px; }
+#spaceCompare button:not(#spacePlay)[aria-pressed=true] { background: color-mix(in srgb, var(--accent) 22%, white); color:#171719; }
+#spaceCompare button[aria-busy=true]::after {
+  content: "";
+  position: absolute;
+  bottom: 3px;
+  width: 9px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+@media (hover:hover) and (pointer:fine) {
+  #spaceCompare button:not([aria-pressed=true]):hover { background:#ffffff24; }
+  #spacePlay:hover svg { color: color-mix(in srgb, var(--accent) 45%, white); }
+}
+@media (max-width: 345px) {
+  #spaceCompare button { width: 34px; }
+  #spaceCompare button:not(#spacePlay) { padding-inline: 8px; }
+  #spaceCompare:not([hidden]) { gap:0; }
+}
+@media (prefers-reduced-motion:reduce) {
+  #viewerEditZone :is(#spaceCompare,.viewer-edit-button) { transition:none; }
+}
+
+/* Keep the active generation button visible even when the viewer controls fade. */
+#viewer:has(.spatial-loading:not(.spatial-done)) #viewerEditZone {
+  opacity: 1 !important;
+}
+#viewer #viewerEditZone  #spaceToggle[aria-busy="true"] {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto !important;
+  transform: none;
+}
+#viewer #spaceStatus.spatial-loading:not(:empty) {
+  opacity: 1;
+  transition: opacity 180ms cubic-bezier(.23,1,.32,1);
+}
+#viewer #spaceStatus.spatial-loading.spatial-done:not(:empty) {
+  opacity: 0;
+}
+
+
+
+
+#viewerStage.spatial-active #viewerLiveButton {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+#viewerExitZone { display:none; left:0; right:auto; }
+#viewer:has(#viewerStage.spatial-active[data-media-kind="photo"]) #viewerExitZone,
+html.full-window-photos #viewer:has(#viewerStage[data-media-kind="photo"]) #viewerExitZone { display:block; }
+#exitFullPhoto { left:var(--viewer-edit-gap); right:auto; }
+#viewer.is-closing #viewerExitZone #exitFullPhoto {
+  opacity:0;
+  visibility:hidden;
+  pointer-events:none;
+  transition:opacity 120ms ease-out, visibility 0s 120ms;
+}
+@media (prefers-reduced-motion:reduce) {
+  #viewer #viewerExitZone #exitFullPhoto { transition:none; }
+}
+
+#viewer #spaceStatus.spatial-loading:not(:empty) {
+  --edge: clamp(36px, 7vmin, 56px);
+  top: 50%;
+  bottom: auto;
+  transform: translate(-50%, -50%);
+  padding: 0;
+  background: transparent;
+  backdrop-filter: none;
+}
+.spatial-cube {
+  --cube-accent: var(--accent, #0a84ff);
+  --cube-line: color-mix(in srgb, var(--cube-accent) 58%, white);
+  --cube-shade: color-mix(in srgb, var(--cube-accent) 32%, #080e1a);
+  display: block;
+  position: relative;
+  width: var(--edge);
+  height: var(--edge);
+}
+.spatial-cube::before {
+  content: "";
+  position: absolute;
+  inset: -110%;
+  background: radial-gradient(closest-side,
+    color-mix(in srgb, var(--cube-shade) 17%, transparent),
+    color-mix(in srgb, var(--cube-shade) 11%, transparent) 48%,
+    transparent);
+}
+.spatial-cube svg {
+  position: absolute;
+  inset: -100%;
+  width: 300%;
+  height: 300%;
+  fill: none;
+  stroke: var(--cube-line);
+  stroke-width: 2px;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 0.8px #000) drop-shadow(0 1px 1px #0008);
+}
+.spatial-cube path {
+  vector-effect: non-scaling-stroke;
+}
+.spatial-cube .spatial-ring {
+  position: absolute;
+  inset: 35%;
+  border-radius: 50%;
+  border: 2px solid var(--cube-line);
+  box-shadow: inset 0 0 1px 1px #0008, 0 0 1px 1px #0008;
+  animation: spatialFocus 3.2s ease-in-out infinite;
+}
+@keyframes spatialFocus {
+  0%, 12%, 89%, 100% { opacity: 0; transform: scale(.15); }
+  21%, 78% { opacity: 1; transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spatial-cube .spatial-ring {
+    animation: none;
+  }
+}
+
+#viewerEditZone:has(#viewerEditButton[hidden]) { --spatial-right: var(--viewer-edit-gap); }
+
+@media (prefers-reduced-motion: no-preference) {
+  #viewerEditZone #spaceToggle {
+    transform: translateY(-3px) scale(.92);
+    transition: opacity 150ms ease, transform 210ms cubic-bezier(.2,.75,.25,1),
+      background-color 150ms ease, visibility 0s 160ms;
+  }
+  #viewerEditZone.is-visible #spaceToggle {
+    transform: none;
+    transition-delay: 0s;
+  }
+  #viewerEditZone #spaceToggle svg { transition: transform 190ms ease-out; }
+  #viewerEditZone #spaceToggle[aria-expanded=true] svg { transform: scale(1.07); }
+  #viewerEditZone #spaceToggle:active svg { transform: scale(.93); }
+  #viewerEditZone #spaceCompare:not([hidden]) {
+    transform: translateX(6px) scale(.96);
+    transition: opacity 130ms ease, transform 165ms ease, visibility 0s 165ms;
+  }
+  #viewerEditZone.is-visible #spaceCompare.is-open:not([hidden]) {
+    transform: none;
+    transition: opacity 165ms ease-out, transform 235ms cubic-bezier(.2,.8,.2,1), visibility 0s;
+  }
+}
+.ux-settings-clear-data-button[data-sharp-action]:disabled {
+  cursor: default;
+}
+
+#viewerStage.sharp-active,
+#viewerStage.sharp-active #viewerPhoto > img {
+  cursor: var(--sharp-pointer);
+}
