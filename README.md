@@ -52,22 +52,13 @@ Fotora 支持 64 位 Windows 10 和 Windows 11，依赖 Microsoft Edge WebView2 
 
 ## 空间照片
 
-空间照片视图用于研究单张照片的三维重建与视差效果。移动鼠标可改变观察视角。常规图库功能无需配置 SHARP。
+SHARP 可为单张照片生成视差效果，需配备兼容的 NVIDIA 显卡和支持 CUDA 的驱动。
 
-**模型仅限非商业科学研究和学术开发。** [Apple 模型许可](https://github.com/apple-aiml-research/ml-sharp/blob/main/LICENSE_MODEL)明确排除产品开发、商业利用及在商业产品或服务中的使用。
+1. **下载解压**　[夸克网盘整包](https://pan.quark.cn/s/f2a754303c7f)直接解压，或按[GitHub 分卷说明](https://github.com/Yangwij/Fotora-SHARP/releases/latest)下载并合并解压。
+2. **配置环境**　在「设置」中开启「空间照片」，选择包含 `python.exe` 和 `sharp.pt` 的文件夹，等待显示「已就绪」。
+3. **查看照片**　打开照片，按 **V** 键生成空间照片。移动鼠标改变视角，再按 **V** 键退出。
 
-[夸克网盘下载](https://pan.quark.cn/s/f2a754303c7f) · [GitHub 分卷下载](https://github.com/Yangwij/Fotora-SHARP/releases/latest) · [环境说明与许可](https://github.com/Yangwij/Fotora-SHARP#readme)
-
-空间照片需要兼容的 NVIDIA 显卡及支持 CUDA 的驱动。Fotora 安装版和便携版均不包含 SHARP 运行环境，以下两种下载方式任选其一。
-
-- **夸克网盘**　下载完整压缩包，解压到本地固定位置。解压后的运行环境需保留在该位置。
-- **GitHub**　下载全部七个压缩文件，放在同一目录。使用 7-Zip 将五个独立的 `.7z` 文件和模型分卷 `.7z.001` 解压到同一个空目录。`.7z.002` 会自动读取。
-
-### 配置与查看
-
-1. 打开 Fotora 的「设置」，开启「空间照片」。若未自动弹出文件夹选择窗口，点击「SHARP 运行环境」旁的「选择文件夹」。
-2. 选择解压后直接包含 `python.exe`、`sharp.pt` 和 `worker.py` 的文件夹。若外层目录中还有一层 `SHARP`，需进入内层目录。等待状态显示「已就绪」。
-3. 在图库中打开一张静态照片，按 **V** 键生成空间照片。生成完成后，移动鼠标即可改变观察视角。再次按 **V** 键返回普通照片视图。
+[Apple 模型许可](https://github.com/apple-aiml-research/ml-sharp/blob/main/LICENSE_MODEL)仅允许非商业科研和学术开发，禁止用于产品开发或商业用途。
 
 ## 从源码构建
 
