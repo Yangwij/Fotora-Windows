@@ -1,3 +1,4 @@
+mod png_stream;
 use super::*;
 use image::{imageops::FilterType, DynamicImage};
 use std::{os::windows::process::CommandExt, process::Command};
@@ -279,28 +280,36 @@ fn thumbnail(c: &Connection, id: i64, size: u32, inside: bool) -> Result<Dynamic
     } else {
         path
     };
-    let mut img = match image::ImageReader::open(&path)?
-        .with_guessed_format()?
-        .decode()
-    {
-        Ok(img) => img,
-        Err(_) => {
-            let output = Command::new(root().join(FFMPEG))
-                .creation_flags(0x08000000)
-                .args(["-nostdin", "-loglevel", "error", "-i"])
-                .arg(path)
-                .args([
-                    "-frames:v",
-                    "1",
-                    "-f",
-                    "image2pipe",
-                    "-vcodec",
-                    "mjpeg",
-                    "pipe:1",
-                ])
-                .stdout(std::process::Stdio::piped())
-                .spawn()?;
-            image::load_from_memory(&capture(output)?)?
+    let mut img = if let Ok(Some(scaled)) = png_stream::try_thumbnail(&path, size, inside) {
+        scaled
+    } else {
+        match image::ImageReader::open(&path)?
+            .with_guessed_format()?
+            .decode()
+        {
+            Ok(img) => img,
+            Err(_) => {
+                // Limit concurrent fallback decoders and their per-frame worker buffers.
+                static FALLBACK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+                let _decoder = FALLBACK.lock().unwrap_or_else(|e| e.into_inner());
+                let output = Command::new(root().join(FFMPEG))
+                    .creation_flags(0x08000000)
+                    .args(["-nostdin", "-loglevel", "error", "-threads", "1", "-filter_threads", "1", "-i"])
+                    .arg(path)
+                    .args([
+                        "-frames:v",
+                        "1",
+                        "-f",
+                        "image2pipe",
+                        "-vcodec",
+                        "mjpeg",
+                        "-threads", "1",
+                        "pipe:1",
+                    ])
+                    .stdout(std::process::Stdio::piped())
+                    .spawn()?;
+                image::load_from_memory(&capture(output)?)?
+            }
         }
     };
     if !video && !edited && !from_raw {

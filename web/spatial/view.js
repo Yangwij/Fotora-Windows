@@ -388,7 +388,7 @@ function createSpatialLoading(button, status, title) {
       themeObserver.disconnect();
       stage.classList.remove("sharp-active");
       stage.style.removeProperty("--sharp-pointer");
-      retireSpatialCanvas(canvas,current.fadeOnExit,img);
+      if (!canvas.dataset.returnFrame) retireSpatialCanvas(canvas,current.fadeOnExit,img);
     },{once:true});
     async function render(now){
       raf=0;
@@ -476,19 +476,37 @@ function createSpatialLoading(button, status, title) {
         failure(current,first?"SHARP 无法生成，请检查原图格式和 CUDA 显存":"SHARP 渲染失败");
       }
     }
-    viewer.addEventListener("pointermove",e=>{
-      if(current.pending || current.playing || e.target.closest?.(".viewer-edit-zone,#exitFullPhoto"))return;
-      const r=img.getBoundingClientRect();
-      if(!r.width || !r.height)return;
-      const clamp=v=>Math.max(-1,Math.min(1,v));
-      const bounds=stage.getBoundingClientRect();
-      const width=Math.min(r.width,bounds.width),height=Math.min(r.height,bounds.height);
-      if(!width || !height)return;
-      tx=clamp((e.clientX-r.left-r.width/2)*2/width);
-      ty=clamp((e.clientY-r.top-r.height/2)*2/height);
+    // Sample the whole monitor, including the taskbar. Keep one IPC call in flight.
+    let previous=null, cursorFrame=0, nativeCursor=window.albumWindow?.sharpCursor;
+    function follow(px,py){
+      const prior=previous;
+      previous=[px,py];
+      if(!prior || (prior[0]===px && prior[1]===py) || current.playing)return;
+      const axis=v=>Math.max(-1,Math.min(1,2*v-1));
+      tx=axis(px);
+      ty=axis(py);
       request();
-    },{signal});
-    viewer.addEventListener("pointerleave",()=>{if(!current.playing){tx=ty=0;request()}},{signal});
+    }
+    async function sample(){
+      if(signal.aborted || !nativeCursor)return;
+      if(!current.pending && !current.playing && !document.hidden){
+        try{
+          const point=await nativeCursor();
+          if(!signal.aborted && !document.hidden)follow(...point);
+        }catch{
+          nativeCursor=null;
+          previous=null;
+          return;
+        }
+      }else previous=null;
+      if(!signal.aborted)cursorFrame=requestAnimationFrame(sample);
+    }
+    signal.addEventListener("abort",()=>cancelAnimationFrame(cursorFrame),{once:true});
+    window.addEventListener("pointermove",e=>{
+      if(current.pending || (nativeCursor && e.pointerType==="mouse"))return;
+      follow((e.screenX-(screen.left||0))/screen.width,(e.screenY-(screen.top||0))/screen.height);
+    },{signal,capture:true});
+    sample();
     observer.observe(img);
     request();
   }

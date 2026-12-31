@@ -510,7 +510,7 @@
           minZoom: MAP_MIN_ZOOM,
           maxZoom: MAP_MAX_ZOOM,
           /* 限制瓦片缓存，避免卫星图瓦片堆积撑爆渲染进程内存。 */
-          maxTileCacheSize: 128,
+          maxTileCacheSize: document.body.classList.contains("globe-page-album") ? 48 : 128,
           bearingSnap: 0,
           dragPan: { maxSpeed: 0 },
           attributionControl: false,

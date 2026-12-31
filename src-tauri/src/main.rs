@@ -1,6 +1,7 @@
 #![cfg_attr(not(test), windows_subsystem = "windows")]
 
 mod backend;
+mod viewer_health;
 mod photo_worker;
 use backend::launch;
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
@@ -152,6 +153,21 @@ fn handle(
     }
     let settings = state.directory.join("preferences.json");
     match action {
+        "viewerHealth" => {
+            if let Some(code) = args.as_str().filter(|s| s.len() <= 48 && s.bytes().all(|b| b.is_ascii_lowercase() || b == b'-')) {
+                viewer_health::log(&state.directory, code);
+            }
+        }
+        "sharpCursor" => {
+            let cursor = w.cursor_position()?;
+            let monitor = w.current_monitor()?.ok_or("No current monitor")?;
+            let origin = monitor.position();
+            let size = monitor.size();
+            return Ok(serde_json::json!([
+                (cursor.x - origin.x as f64) / size.width.max(1) as f64,
+                (cursor.y - origin.y as f64) / size.height.max(1) as f64
+            ]));
+        }
         "fitDisplay" => {
             if !(std::env::args().any(|a| a == "--smoke-test")
                 && std::env::args().any(|a| a == "--display-probe"))
@@ -508,6 +524,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     .build()?;
             fit_window(&window, true, 0.)?;
             let _ = WINDOW.set(window.clone());
+            viewer_health::observe(&window, app.state::<Preview>().directory.clone());
             if !smoke {
                 let fallback = window.clone();
                 std::thread::spawn(move || {

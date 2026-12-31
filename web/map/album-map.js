@@ -533,6 +533,11 @@
     if (assignMode) post("album-map:control-state", { held: false });
   });
 
+  // Release MapLibre workers, tiles and GL resources before the iframe goes away.
+  window.addEventListener("pagehide", (event) => {
+    if (!event.persisted) globe.map?.remove();
+  });
+
   window.addEventListener("message", (event) => {
     if (event.origin !== origin || event.source !== window.parent) return;
     const message = event.data || {};

@@ -6,7 +6,7 @@ use std::os::windows::{fs::MetadataExt, process::CommandExt};
 use std::process::Command;
 
 fn rows(c: &Connection, sql: &str, args: impl rusqlite::Params) -> Result<Vec<V>> {
-    let mut stmt = c.prepare(sql)?;
+    let mut stmt = c.prepare_cached(sql)?;
     let names: Vec<_> = stmt.column_names().into_iter().map(String::from).collect();
     let mut result = vec![];
     let mut rs = stmt.query(args)?;
@@ -29,7 +29,7 @@ fn one(c: &Connection, sql: &str, args: impl rusqlite::Params) -> Result<V> {
     rows(c, sql, args)?.pop().ok_or_else(|| "找不到项目".into())
 }
 fn num(c: &Connection, sql: &str, args: impl rusqlite::Params) -> Result<i64> {
-    Ok(c.query_row(sql, args, |r| r.get(0))?)
+    Ok(c.prepare_cached(sql)?.query_row(args, |r| r.get(0))?)
 }
 pub(super) fn active(c: &Connection) -> Result<i64> {
     num(c,"SELECT coalesce((select id from roots where id=(select value from meta where key='active_root_id')),min(id),0) from roots",[])
@@ -951,11 +951,13 @@ fn mutate(c: &mut Connection, id: i64, p: &[&str], b: &V, method: &str) -> Resul
     let mut result = json!({"ok":true});
     let mut changes = vec![];
     let stamp = now();
+    let mut seen = HashSet::new();
     let ids = b["ids"]
         .as_array()
         .into_iter()
         .flatten()
         .filter_map(V::as_i64)
+        .filter(|id| seen.insert(*id))
         .collect::<Vec<_>>();
     if method == "DELETE" && !matches!(p, ["roots", _]) {
         return Err("无效操作".into());
@@ -981,14 +983,18 @@ fn mutate(c: &mut Connection, id: i64, p: &[&str], b: &V, method: &str) -> Resul
                 {
                     continue;
                 }
-                let memberships = rows(&tx, "SELECT * FROM item_albums WHERE item_id=?", [*item])?;
-                let loc = rows(
-                    &tx,
-                    "SELECT * FROM item_metadata_overrides WHERE item_id=?",
-                    [*item],
-                )?
-                .pop();
-                before.push(json!({"id":item,"memberships":memberships,"location":loc}));
+                let snapshot = match p {
+                    ["items", "location" | "restore-location"] => {
+                        let loc = rows(&tx, "SELECT gps_lat_override,gps_lon_override,gps_cleared,location_name_override FROM item_metadata_overrides WHERE item_id=?", [*item])?.pop();
+                        json!({"id":item,"location":loc})
+                    }
+                    ["items", "trash"] => json!({"id":item}),
+                    _ => {
+                        let memberships = rows(&tx, "SELECT * FROM item_albums WHERE item_id=?", [*item])?;
+                        json!({"id":item,"memberships":memberships})
+                    }
+                };
+                before.push(snapshot);
             }
             let action = *p.last().unwrap();
             let label = match action {
@@ -1079,8 +1085,8 @@ fn mutate(c: &mut Connection, id: i64, p: &[&str], b: &V, method: &str) -> Resul
                             )?;
                             continue;
                         }
-                        // The legacy snapshot restores null fields via Number(null) when an override row exists.
-                        let coordinate = |key: &str| loc[key].as_f64().unwrap_or(0.0);
+
+                        let coordinate = |key: &str| loc[key].as_f64();
                         tx.execute("UPDATE item_metadata_overrides SET gps_lat_override=?,gps_lon_override=?,gps_cleared=?,location_name_override=?,updated_at=? WHERE item_id=?",params![coordinate("gps_lat_override"),coordinate("gps_lon_override"),loc["gps_cleared"].as_i64().unwrap_or(0),loc["location_name_override"].as_str(),stamp,item])?;
                     }
                 }
@@ -1166,17 +1172,17 @@ fn mutate(c: &mut Connection, id: i64, p: &[&str], b: &V, method: &str) -> Resul
                 {
                     continue;
                 }
-                tx.execute("INSERT INTO item_metadata_overrides(item_id,updated_at) VALUES(?,?) ON CONFLICT(item_id) DO UPDATE SET updated_at=excluded.updated_at",[item,stamp])?;
+                tx.prepare_cached("INSERT INTO item_metadata_overrides(item_id,updated_at) VALUES(?,?) ON CONFLICT(item_id) DO UPDATE SET updated_at=excluded.updated_at")?.execute([item,stamp])?;
                 match p[1] {
                     "date"=>{
  let timestamp=b["takenAt"].as_i64().ok_or("拍摄时间无效")?;
- tx.execute("UPDATE item_metadata_overrides SET taken_at_override=? WHERE item_id=?",[timestamp,item])?;
+ tx.prepare_cached("UPDATE item_metadata_overrides SET taken_at_override=? WHERE item_id=?")?.execute([timestamp,item])?;
  }
  "restore-date"=>{
- if tx.execute("UPDATE item_metadata_overrides SET taken_at_override=NULL WHERE item_id=? AND taken_at_override IS NOT NULL",[item])?==0{continue}
+ if tx.prepare_cached("UPDATE item_metadata_overrides SET taken_at_override=NULL WHERE item_id=? AND taken_at_override IS NOT NULL")?.execute([item])?==0{continue}
  }
                     "number-times" => {
-                        tx.execute("UPDATE item_metadata_overrides SET taken_at_override=? WHERE item_id=?",[dates[&item],item])?;
+                        tx.prepare_cached("UPDATE item_metadata_overrides SET taken_at_override=? WHERE item_id=?")?.execute([dates[&item],item])?;
                     }
                     "camera" => {
                         let camera = match b["deviceId"].as_str() {
@@ -1188,8 +1194,7 @@ fn mutate(c: &mut Connection, id: i64, p: &[&str], b: &V, method: &str) -> Resul
                             ) => Some(s),
                             _ => return Err("不支持此设备".into()),
                         };
-                        tx.execute(
-                            "UPDATE item_metadata_overrides SET camera_override=? WHERE item_id=?",
+                        tx.prepare_cached("UPDATE item_metadata_overrides SET camera_override=? WHERE item_id=?")?.execute(
                             params![camera, item],
                         )?;
                     }
@@ -1207,7 +1212,7 @@ fn mutate(c: &mut Connection, id: i64, p: &[&str], b: &V, method: &str) -> Resul
                             .as_str()
                             .map(str::trim)
                             .filter(|s| !s.is_empty());
-                        tx.execute("UPDATE item_metadata_overrides SET gps_lat_override=?,gps_lon_override=?,gps_cleared=?,location_name_override=? WHERE item_id=?",params![lat,lon,lat.is_none()&&name.is_some(),name,item])?;
+                        tx.prepare_cached("UPDATE item_metadata_overrides SET gps_lat_override=?,gps_lon_override=?,gps_cleared=?,location_name_override=? WHERE item_id=?")?.execute(params![lat,lon,lat.is_none()&&name.is_some(),name,item])?;
                     }
                 }
                 changes.push(item);
@@ -1254,7 +1259,7 @@ fn mutate(c: &mut Connection, id: i64, p: &[&str], b: &V, method: &str) -> Resul
                 "virtual://{id}/{stamp}/{}",
                 num(&tx, "SELECT coalesce(max(id),0)+1 FROM albums", [])?
             );
-            tx.execute("INSERT INTO albums(root_id,parent_id,name,depth,kind,path,sort_key) VALUES(?,?,?,?,?,?,?)",params![id,parent,name,depth,kind,path,name])?;
+            tx.prepare_cached("INSERT INTO albums(root_id,parent_id,name,depth,kind,path,sort_key) VALUES(?,?,?,?,?,?,?)")?.execute(params![id,parent,name,depth,kind,path,name])?;
             result["album"] = json!({"id":tx.last_insert_rowid(),"name":name,"path":path});
             result["folder"] = json!(path);
         }
@@ -1264,8 +1269,7 @@ fn mutate(c: &mut Connection, id: i64, p: &[&str], b: &V, method: &str) -> Resul
             if name.is_empty() {
                 return Err("名称不能为空".into());
             }
-            tx.execute(
-                "UPDATE albums SET name=?,sort_key=? WHERE root_id=? AND id=?",
+            tx.prepare_cached("UPDATE albums SET name=?,sort_key=? WHERE root_id=? AND id=?")?.execute(
                 params![name, name, id, aid],
             )?;
             result["album"] = one(
@@ -1277,7 +1281,7 @@ fn mutate(c: &mut Connection, id: i64, p: &[&str], b: &V, method: &str) -> Resul
         ["albums", a, "cover"] => {
             let aid = a.parse::<i64>()?;
             let item = b["itemId"].as_i64().ok_or("缺少项目")?;
-            if tx.execute("UPDATE albums SET cover_item_id=? WHERE id=? AND root_id=? AND EXISTS(SELECT 1 FROM item_albums WHERE album_id=? AND item_id=?)",[item,aid,id,aid,item])?==0{return Err("项目不属于此相簿".into())}
+            if tx.prepare_cached("UPDATE albums SET cover_item_id=? WHERE id=? AND root_id=? AND EXISTS(SELECT 1 FROM item_albums WHERE album_id=? AND item_id=?)")?.execute([item,aid,id,aid,item])?==0{return Err("项目不属于此相簿".into())}
             result["result"] = json!({"itemId":item});
         }
 
@@ -1295,18 +1299,20 @@ fn mutate(c: &mut Connection, id: i64, p: &[&str], b: &V, method: &str) -> Resul
                     continue;
                 }
                 let n=match p{
- ["items","rating"]=>tx.execute("UPDATE items SET rating=? WHERE id=? AND rating<>?",[rating,item,rating])?,
- ["items","favorite"]=>tx.execute("UPDATE items SET favorite_at=? WHERE id=? AND (favorite_at IS NOT NULL)<>?",params![fav.then_some(stamp),item,fav])?,
- ["albums",a,"remove-items"]=>tx.execute("DELETE FROM item_albums WHERE album_id=? AND item_id=?",[a.parse::<i64>()?,item])?,
+ ["items","rating"]=>tx.prepare_cached("UPDATE items SET rating=? WHERE id=? AND rating<>?")?.execute([rating,item,rating])?,
+ ["items","favorite"]=>tx.prepare_cached("UPDATE items SET favorite_at=? WHERE id=? AND (favorite_at IS NOT NULL)<>?")?.execute(params![fav.then_some(stamp),item,fav])?,
+ ["albums",a,"remove-items"]=>tx.prepare_cached("DELETE FROM item_albums WHERE album_id=? AND item_id=?")?.execute([a.parse::<i64>()?,item])?,
  _=>{
  let aid=b["albumId"].as_i64().ok_or("缺少相簿")?;
- result["album"]=one(&tx,"SELECT id,name FROM albums WHERE id=? AND root_id=? AND kind='album'",[aid,id])?;
+ if result["album"].is_null() {
+     result["album"]=one(&tx,"SELECT id,name FROM albums WHERE id=? AND root_id=? AND kind='album'",[aid,id])?;
+ }
  let mut removed=0; if p[1]=="move"{
  let source=b["sourceAlbumId"].as_i64().ok_or("缺少来源相簿")?;
  if source==aid{continue}
- removed=tx.execute("DELETE FROM item_albums WHERE item_id=? AND album_id=?",[item,source])?;
+ removed=tx.prepare_cached("DELETE FROM item_albums WHERE item_id=? AND album_id=?")?.execute([item,source])?;
  }
- removed+tx.execute("INSERT OR IGNORE INTO item_albums VALUES(?,?,?,?)",[item,aid,stamp,stamp])?
+ removed+tx.prepare_cached("INSERT OR IGNORE INTO item_albums VALUES(?,?,?,?)")?.execute([item,aid,stamp,stamp])?
  }};
                 if n > 0 {
                     changes.push(item)
@@ -1609,4 +1615,36 @@ fn relocate(c: &mut Connection, b: &V) -> Result<V> {
     bump(&tx)?;
     tx.commit()?;
     state(c)
+}
+
+#[test]
+fn selection_batch_actions() -> Result<()> {
+    let mut c = Connection::open_in_memory()?;
+    c.execute_batch(include_str!("../schema.sql"))?;
+    c.execute_batch("INSERT INTO roots(id,path,name,added_at) VALUES(1,'.','test',1);
+        INSERT INTO albums(id,root_id,path,name,depth,sort_key,kind) VALUES(2,1,'a','a',0,'a','album');
+        INSERT INTO items(id,root_id,album_id,path,name,kind,size,mtime)
+        VALUES(1,1,1,'1.jpg','1.jpg','photo',1,1),(2,1,1,'2.jpg','2.jpg','photo',1,1),
+        (3,2,1,'3.jpg','3.jpg','photo',1,1),(4,1,1,'4.jpg','4.jpg','photo',1,1);
+        UPDATE items SET deleted_at=1 WHERE id=4;")?;
+    let apply = |db: &mut Connection, action: &str, mut b: V| {
+        b["ids"] = json!([1,2,1,3,4,999]);
+        mutate(db, 1, &["items",action], &b, "POST")
+    };
+    let album = apply(&mut c,"add-to-album",json!({"albumId":2}))?;
+    assert_eq!(album["changed"],2);
+    mutate(&mut c,1,&["undo"],&json!({}),"POST")?;
+    assert_eq!(num(&c,"SELECT count(*) FROM item_albums",[])?,0);
+    for (favorite,n) in [(true,2),(true,0),(false,2)] {
+        assert_eq!(apply(&mut c,"favorite",json!({"favorite":favorite}))?["changed"],n);
+    }
+    assert_eq!(apply(&mut c,"date",json!({"takenAt":1700000000000_i64}))?["changed"],2);
+    assert!(apply(&mut c,"location",json!({"lat":91,"lon":1})).is_err());
+    apply(&mut c,"location",json!({"lat":30.5,"lon":120.25}))?;
+    assert_eq!(num(&c,"SELECT count(*) FROM item_metadata_overrides WHERE gps_lat_override=30.5 AND gps_lon_override=120.25",[])?,2);
+    mutate(&mut c,1,&["undo"],&json!({}),"POST")?;
+    assert!(apply(&mut c,"camera",json!({"deviceId":"unknown"})).is_err());
+    apply(&mut c,"camera",json!({"deviceId":"sony-a7m4"}))?;
+    assert_eq!(num(&c,"SELECT count(*) FROM item_metadata_overrides WHERE gps_lat_override IS NULL AND gps_lon_override IS NULL AND taken_at_override=1700000000000 AND camera_override='sony-a7m4'",[])?,2);
+    Ok(())
 }

@@ -1595,13 +1595,10 @@ function refreshItemsInPlace(
 function applyRatingState(ids, rating) {
   const changed = new Set(ids || []);
   const value = normalizeItemRating(rating);
-  for (const item of [
-    ...state.albumItemsRaw,
-    ...state.albumItems,
-    ...state.items,
-  ]) {
-    if (!changed.has(item.id)) continue;
-    item.rating = value;
+  for (const list of new Set([state.albumItemsRaw, state.albumItems, state.items])) {
+    for (const item of list) {
+      if (changed.has(item.id)) item.rating = value;
+    }
   }
   rebaseRenderedContentViewAfterMetadataUpdate();
   return changed;
@@ -2102,9 +2099,9 @@ function syncNumberingTileOrder({ animate = true } = {}) {
 
 function refreshNumberingBadges() {
   if (!numberingSession) return;
-  const ordinals = new Map(
-    [...state.selected].map((index, position) => [index, position + 1]),
-  );
+  const ordinals = new Map();
+  let position = 0;
+  for (const index of state.selected) ordinals.set(index, ++position);
   for (const tile of document.querySelectorAll(
     "#content .photo-grid .tile[data-index]",
   )) {

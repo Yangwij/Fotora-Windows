@@ -30,6 +30,7 @@
     return () => window.removeEventListener("resize", update);
   };
   window.albumWindow = Object.freeze({
+    sharpCursor: () => call("sharpCursor"),
     copyItems: (ids) => call("copyItems", ids),
     exportItems: (ids) => call("exportItems", ids),
     cancelExport: (id) => call("cancelExport", id),

@@ -3709,7 +3709,7 @@ html.context-preview-open .library-timeline-scrubber {
   height: 28px;
   border: 1px solid var(--main-bg);
   border-radius: 999px;
-  background: color-mix(in srgb, var(--text-2) 70%, transparent);
+  background: color-mix(in srgb, var(--accent) 80%, var(--main-bg));
   opacity: 0;
   pointer-events: none;
   transition:
@@ -11984,6 +11984,14 @@ html[data-color-mode="dark"] .album-menu-separator {
 /* 选择底栏占着底边时，状态条抬到它上面，两条不再叠在一起。 */
 .main:has(#selbar:not(.is-collapsed)) .status-bar {
   --status-bar-lift: calc(-1 * var(--selbar-stack));
+}
+/* 导出期间仅显示进度和取消按钮。 */
+.main:has(#statusBar.export-status:not(.is-collapsed)) #selbar.floating-selection :is(#selCount, #trashSelBtn) {
+  display: none;
+}
+.main:has(#selbar.floating-selection) #statusBar.export-status {
+  --status-bar-lift: 0px;
+  transition: none;
 }
 
 /* 磨砂标题栏仍使用同一颗胶囊，只把材质换成标题栏的毛玻璃。 */

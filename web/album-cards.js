@@ -1538,7 +1538,7 @@ function renderFilmstripView() {
       </div>
     </div>
     <div class="filmstrip-strip-wrap${vertical ? " is-vertical" : ""}">
-      <div class="filmstrip-strip" data-filmstrip-strip>
+      <div class="filmstrip-strip" data-filmstrip-strip data-current-index="${currentIndex}">
         ${state.items
           .map((entry, index) => filmstripThumbHTML(entry, index, currentIndex))
           .join("")}
@@ -2244,13 +2244,22 @@ function syncFilmstripView({ scrollThumb = true } = {}) {
   syncFilmstripRating(item);
   syncFilmstripStepButtons(currentIndex);
 
-  for (const thumb of document.querySelectorAll("[data-filmstrip-thumb]")) {
+  syncFilmstripThumbSelection($("[data-filmstrip-strip]"), currentIndex);
+  if (scrollThumb) scrollFilmstripThumbIntoView(currentIndex);
+}
+
+function syncFilmstripThumbSelection(strip, currentIndex) {
+  if (!strip) return;
+  const previous = Number(strip.dataset.currentIndex);
+  if (previous === currentIndex) return;
+  strip.dataset.currentIndex = String(currentIndex);
+  for (const thumb of [strip.children[previous], strip.children[currentIndex]]) {
+    if (!thumb) continue;
     const selected = Number(thumb.dataset.filmstripThumb) === currentIndex;
     thumb.classList.toggle("is-current", selected);
     thumb.setAttribute("aria-current", String(selected));
     thumb.tabIndex = selected ? 0 : -1;
   }
-  if (scrollThumb) scrollFilmstripThumbIntoView(currentIndex);
 }
 
 function syncFilmstripStepButtons(currentIndex = filmstripCurrentIndex()) {

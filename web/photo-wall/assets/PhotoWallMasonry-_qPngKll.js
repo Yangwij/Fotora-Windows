@@ -1255,11 +1255,8 @@ function Ye() {
     };
   }, [T, w, n.height, n.width, G, W]);
   let zt = (0, f.useCallback)(() => {
-      if (
-        ((st.current &&=
-          (window.clearTimeout(ot.current), (ot.current = 0), !1)),
-        I.current)
-      ) {
+      if (st.current) return;
+      if (I.current) {
         (At(!1), C({ type: `photo-wall:exit` }));
         return;
       }
@@ -1275,7 +1272,7 @@ function Ye() {
     }, [Y, q, J, K, X, At]),
     Bt = (0, f.useCallback)(() => {
       !I.current && P.current && !st.current
-        ? (Y(),
+        ? (q(), K(), Nt(), Y(),
           X(null),
           (st.current = !0),
           window.clearTimeout(ot.current),
@@ -1286,10 +1283,10 @@ function Ye() {
             W ? 0 : be,
           )))
         : zt();
-    }, [Y, W, zt, X]),
+    }, [q, K, Nt, Y, W, zt, X]),
     Vt = (0, f.useCallback)(
       (e, t) => {
-        if ((t?.stopPropagation?.(), at.current || I.current || E)) return;
+        if ((t?.stopPropagation?.(), at.current || I.current || st.current || E)) return;
         if (e.item.kind === `album`) {
           let r = t?.currentTarget?.getBoundingClientRect();
           C({
@@ -1811,7 +1808,7 @@ function Ye() {
     ));
   let Yt = (0, f.useCallback)(
     (e) => {
-      if ((e.preventDefault(), I.current || E || P.current)) return;
+      if ((e.preventDefault(), I.current || E || st.current)) return;
       if ((q(), e.ctrlKey || e.metaKey)) {
         (e.preventDefault(), K());
         let t =
@@ -1829,7 +1826,7 @@ function Ye() {
         e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? Math.max(1, n.height) : 1;
       if (
         ((N.current.pendingX -= e.deltaX * t),
-        (N.current.pendingY -= e.deltaY * t),
+        (N.current.pendingY += e.deltaY * t),
         N.current.frame)
       )
         return;
@@ -1883,7 +1880,7 @@ function Ye() {
               }));
           } else
             I.current ||
-              P.current ||
+              st.current ||
               (q(),
               K(),
               Nt(),
@@ -2066,7 +2063,7 @@ function Ye() {
                 (e.target === e.currentTarget ||
                   e.target.classList.contains(`pw-masonry-world`) ||
                   e.target.classList.contains(`pw-masonry-scene`)) &&
-                  X(null);
+                  !at.current && X(null);
               },
               children: (0, p.jsx)(`div`, {
                 className: `pw-masonry-scene${Qe ? ` is-handoff-${Qe}` : ``}`,

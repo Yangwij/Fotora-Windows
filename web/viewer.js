@@ -1836,6 +1836,13 @@ function createMorphClone(
   clone.style.top = `${rect.top}px`;
   clone.style.width = `${rect.width}px`;
   clone.style.height = `${rect.height}px`;
+  if (src instanceof HTMLCanvasElement) {
+    src.dataset.returnFrame = "true";
+    src.className = "";
+    src.style.cssText = "position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none";
+    clone.appendChild(src);
+    return clone;
+  }
   /* 格子里已经画出来的缩略图优先复用：同一张解码结果可以直接上屏，
      不必等新 <img> 再解码一帧，短画面打开时不会先闪一条空底。 */
   const img =
@@ -1915,7 +1922,7 @@ function createViewerVideoStateCloseClone(
   stage,
   video,
   targetRect,
-  snapshotSrc,
+  snapshotFrame,
   item,
 ) {
   const stageRect = stage.getBoundingClientRect();
@@ -1932,9 +1939,10 @@ function createViewerVideoStateCloseClone(
   const photo = document.createElement("div");
   photo.className = "viewer-photo";
   photo.style.transform = getComputedStyle(video).transform;
-  const snapshot = document.createElement("img");
+  const snapshot = snapshotFrame || document.createElement("img");
   snapshot.className = "viewer-state-frame";
-  snapshot.src = snapshotSrc || openingPosterUrl(item);
+  if (snapshotFrame) snapshot.dataset.returnFrame = "true";
+  else snapshot.src = openingPosterUrl(item);
   snapshot.alt = "";
   snapshot.draggable = false;
   snapshot.style.width = `${width}px`;
@@ -2755,6 +2763,12 @@ function clearViewerMorph() {
   }
 }
 
+function removeViewerReturnLayer(layer) {
+  if (!layer) return;
+  layer.remove();
+  for (const canvas of layer.querySelectorAll("canvas[data-return-frame]")) canvas.width = 0;
+}
+
 function cancelViewerClose() {
   if (viewerCloseTimer) {
     clearTimeout(viewerCloseTimer);
@@ -2766,7 +2780,7 @@ function cancelViewerClose() {
   viewer.classList.remove("is-closing", "is-video-closing");
   viewer.style.removeProperty("--video-close-fade");
   document.body.classList.remove("viewer-returning");
-  viewerCloseClone?.remove();
+  removeViewerReturnLayer(viewerCloseClone);
   viewerCloseClone = null;
 }
 
@@ -4471,7 +4485,7 @@ function captureVideoFrame(video) {
        用它做画布会让抓到的画面横纵比例错误。 */
     const sourceWidth = Math.max(1, Math.round(video.offsetWidth * crop.w));
     const sourceHeight = Math.max(1, Math.round(video.offsetHeight * crop.h));
-    /* 只用于缩回动画，不必保留 4K 尺寸；限制长边峰值，避免抓帧编码拖慢点击。 */
+    /* 只用于缩回动画，不必保留 4K 尺寸；限制长边峰值，降低画布内存占用。 */
     const limit = Math.min(1, 1600 / Math.max(sourceWidth, sourceHeight));
     const width = Math.max(1, Math.round(sourceWidth * limit));
     const height = Math.max(1, Math.round(sourceHeight * limit));
@@ -4498,7 +4512,7 @@ function captureVideoFrame(video) {
       width,
       height,
     );
-    return canvas.toDataURL("image/jpeg", 0.8);
+    return canvas;
   } catch {
     return "";
   }
@@ -5399,6 +5413,7 @@ function closeViewerWithBackgroundAnimation() {
   closeViewer();
 }
 
+let viewerCacheIdleTimer = 0;
 function closeViewer({ immediate = false } = {}) {
   cancelViewerSteps();
   $("#viewer .ft-edge")?.remove();
@@ -5412,6 +5427,11 @@ function closeViewer({ immediate = false } = {}) {
   stopViewerImageWarm();
   stopViewerReturnGridWarm();
   releaseActiveViewerImage({ trim: false });
+  clearTimeout(viewerCacheIdleTimer);
+  viewerCacheIdleTimer = setTimeout(() => {
+    if (viewer.hidden && !photoEditorOpen && !viewerActiveImageKey)
+      trimViewerImageCache(Math.min(64 * 1024 * 1024, VIEWER_IMAGE_CACHE_BUDGET));
+  }, 30000);
   scheduleOrdinarySurfaceRecovery({ delay: 320 });
   const openedItemId = viewerOpenedItemId;
   viewerOpenedItemId = null;
@@ -5422,6 +5442,7 @@ function closeViewer({ immediate = false } = {}) {
   syncViewerEditVisibility();
   if (photoWallCropSession) hidePhotoWallCropLater();
   stopLiveMotion();
+  releaseViewerVideo($("#viewerPhoto .viewer-live-video"));
   closeViewerDate({ immediate: true });
   closeViewerInfo({ immediate: true });
   resetVideoCursorState();
@@ -5457,7 +5478,11 @@ function closeViewer({ immediate = false } = {}) {
     void refreshFavoritesAfterViewer();
     return;
   }
-  const image = $("#viewerPhoto img");
+  // Only the active renderer can hand off its canvas. A fading canvas already
+  // belongs to the manual exit animation and will release itself.
+  const canvas = $("#viewerStage.sharp-active #viewerPhoto canvas.sharp-cuda:first-of-type");
+  const sharpFrame = canvas?.width && canvas.height && canvas.getClientRects().length ? canvas : null;
+  const image = $("#viewerPhoto img:not(.viewer-photo-poster)") || $("#viewerPhoto img");
   const video = $("#viewerStage video");
   const activeMorph = viewerMorphClone;
   const morphImage = activeMorph?.querySelector("img");
@@ -5521,19 +5546,19 @@ function closeViewer({ immediate = false } = {}) {
     clearViewerVideoTimers();
     video.pause();
     /* 优先用当前帧快照直接缩回；抓不到时再退回封面交叉淡化。 */
-    const snapshotSrc = captureVideoFrame(video);
+    const snapshotFrame = (canFly || (hasVideoTransform && targetRect?.width > 0)) && captureVideoFrame(video);
     const stateClose =
       hasVideoTransform && targetRect?.width > 0
         ? createViewerVideoStateCloseClone(
             $("#viewerStage"),
             video,
             targetRect,
-            snapshotSrc,
+            snapshotFrame,
             lastItem,
           )
         : null;
-    if (!stateClose) releaseViewerVideo(video);
-    const handoffMs = snapshotSrc ? 0 : 80;
+    if (!stateClose && !canFly) releaseViewerVideo(video);
+    const handoffMs = snapshotFrame ? 0 : 80;
     const morphMs = VIEWER_RETURN_MS;
     const closeFadeMs = handoffMs + morphMs;
     viewer.classList.remove("show-info", "is-opening", "is-switching");
@@ -5585,7 +5610,7 @@ function closeViewer({ immediate = false } = {}) {
           clearTimeout(viewerCloseTimer);
           viewerCloseTimer = null;
         }
-        stateClose.wrapper.remove();
+        removeViewerReturnLayer(stateClose.wrapper);
         viewerCloseClone = null;
         viewer.hidden = true;
         finishAlbumMapViewerContext();
@@ -5600,7 +5625,7 @@ function closeViewer({ immediate = false } = {}) {
         if (!stateClose.snapshot.isConnected) return;
         beginClose();
       };
-      if (stateClose.snapshot.complete && stateClose.snapshot.naturalWidth) {
+      if (snapshotFrame || stateClose.snapshot.complete) {
         requestAnimationFrame(startWhenPainted);
       } else {
         stateClose.snapshot.addEventListener("load", startWhenPainted, {
@@ -5626,14 +5651,14 @@ function closeViewer({ immediate = false } = {}) {
     }, closeFadeMs + 80);
     if (canFly) {
       const clone = createMorphClone(
-        snapshotSrc || itemThumbUrl(lastItem, 600, "inside"),
+        snapshotFrame || itemThumbUrl(lastItem, 600, "inside"),
         fromRect,
         true,
-        snapshotSrc ? "" : itemThumbUrl(lastItem, 1600, "inside"),
+        snapshotFrame ? "" : itemThumbUrl(lastItem, 1600, "inside"),
       );
       clone.classList.add("is-video-back");
       addVideoChrome(clone, lastItem);
-      if (!snapshotSrc) clone.style.opacity = "0";
+      if (!snapshotFrame) clone.style.opacity = "0";
       document.body.appendChild(clone);
       viewerCloseClone = clone;
       void clone.offsetWidth;
@@ -5642,12 +5667,13 @@ function closeViewer({ immediate = false } = {}) {
       const startShrink = () => {
         if (shrinkStarted || viewerCloseClone !== clone) return;
         shrinkStarted = true;
+        releaseViewerVideo(video);
         $("#viewerStage").innerHTML = "";
         /* 当前帧快照从视频原位缩回缩略图；落位后淡出，露出真正的卡片封面。 */
         const arrive = () => {
           clone.classList.add("is-arrived");
           setTimeout(() => {
-            clone.remove();
+            removeViewerReturnLayer(clone);
             if (viewerCloseClone === clone) viewerCloseClone = null;
           }, 150);
         };
@@ -5660,15 +5686,8 @@ function closeViewer({ immediate = false } = {}) {
         });
       };
 
-      if (snapshotSrc) {
-        const snapshot = clone.querySelector("img");
-        clone.style.opacity = "1";
-        const begin = () => requestAnimationFrame(startShrink);
-        if (snapshot.complete && snapshot.naturalWidth) begin();
-        else {
-          snapshot.addEventListener("load", begin, { once: true });
-          snapshot.addEventListener("error", begin, { once: true });
-        }
+      if (snapshotFrame) {
+        requestAnimationFrame(startShrink);
       } else {
         /* 快照抓取失败时退回原来的冻帧 → 封面交叉淡化。 */
         clone.style.opacity = "1";
@@ -5733,6 +5752,12 @@ function closeViewer({ immediate = false } = {}) {
   viewer.classList.remove("show-info", "is-opening", "is-switching");
   viewer.classList.add("is-closing");
   if (stateClose) {
+    stateClose.photo.querySelectorAll("canvas.sharp-cuda").forEach(node => node.remove());
+    if (sharpFrame) {
+      sharpFrame.dataset.returnFrame = "true";
+      sharpFrame.style.animation = "none";
+      stateClose.photo.append(sharpFrame);
+    }
     viewerCloseClone = stateClose.wrapper;
     $("#viewerStage").innerHTML = "";
     resetViewerZoom();
@@ -5746,7 +5771,7 @@ function closeViewer({ immediate = false } = {}) {
         clearTimeout(viewerCloseTimer);
         viewerCloseTimer = null;
       }
-      stateClose.wrapper.remove();
+      removeViewerReturnLayer(stateClose.wrapper);
       viewerCloseClone = null;
       viewer.hidden = true;
       finishAlbumMapViewerContext();
@@ -5783,6 +5808,7 @@ function closeViewer({ immediate = false } = {}) {
     });
     return;
   }
+  if (keepStageUntilHidden && sharpFrame) sharpFrame.dataset.returnFrame = 'true';
   if (!keepStageUntilHidden) {
     $("#viewerStage").innerHTML = "";
     resetViewerZoom();
@@ -5793,7 +5819,13 @@ function closeViewer({ immediate = false } = {}) {
   viewerCloseTimer = setTimeout(() => {
     viewer.hidden = true;
     finishAlbumMapViewerContext();
-    if (keepStageUntilHidden) resetViewerZoom();
+    if (keepStageUntilHidden) {
+      if (sharpFrame) {
+        sharpFrame.remove();
+        sharpFrame.width = 0;
+      }
+      resetViewerZoom();
+    }
     document.body.classList.remove("viewer-open");
     if (!holdSourceForFlight) clearViewerSourceTile();
     if (!keepStageUntilHidden) finishViewerCloseHover(tile, lastItem?.id);
@@ -5802,7 +5834,7 @@ function closeViewer({ immediate = false } = {}) {
     refreshFavoritesAfterViewer();
   }, 220);
   if (canMorph && morphSrc) {
-    const clone = createMorphClone(morphSrc, fromRect, true);
+    const clone = createMorphClone((!activeMorph && sharpFrame) || morphSrc, fromRect, true);
     document.body.appendChild(clone);
     viewerCloseClone = clone;
     void clone.offsetWidth;
@@ -5811,7 +5843,7 @@ function closeViewer({ immediate = false } = {}) {
     const arrive = () => {
       clone.classList.add("is-arrived");
       setTimeout(() => {
-        clone.remove();
+        removeViewerReturnLayer(clone);
         if (viewerCloseClone === clone) viewerCloseClone = null;
       }, 150);
     };

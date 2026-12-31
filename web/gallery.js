@@ -749,7 +749,35 @@ function thumbPoolKeep(url, img) {
   img.onerror = null;
   thumbDecodePool.set(url, img);
   thumbDecodePoolBytes += bytes;
+  scheduleIdleThumbTrim();
   thumbTrimDecodePool();
+}
+
+// Debounce by timestamp so scrolling does not allocate a timer per tile.
+let thumbIdleTimer = 0, thumbLastUse = 0;
+function scheduleIdleThumbTrim() {
+  thumbLastUse = performance.now();
+  if (thumbIdleTimer) return;
+  function check() {
+    const wait = 45000 - (performance.now() - thumbLastUse);
+    if (wait > 0) {
+      thumbIdleTimer = setTimeout(check, Math.ceil(wait));
+      return;
+    }
+    thumbIdleTimer = 0;
+    const target = THUMB_DECODE_POOL_BUDGET / 2;
+    let batch = 48;
+    for (const [url] of thumbDecodePool) {
+      if (thumbDecodePoolBytes <= target) break;
+      if (thumbDecodeProtectedUrls.has(url)) continue;
+      thumbPoolForget(url);
+      if (--batch === 0) {
+        thumbIdleTimer = setTimeout(check, 50);
+        break;
+      }
+    }
+  }
+  thumbIdleTimer = setTimeout(check, 45000);
 }
 
 function thumbPoolTake(url) {
@@ -790,6 +818,7 @@ function thumbClearDecodePool() {
   thumbDecodePool.clear();
   thumbDecodePoolBytes = 0;
   clearThumbDecodeProtectedViews();
+  schedulePreviewTrim();
 }
 
 /* 四种布局共用同一张 192px 网格图，节点池也共用同一个字节预算。
@@ -1217,10 +1246,25 @@ function thumbLowResWarmWanted() {
   );
 }
 
-function trimThumbLowResWarmCache() {
+// Spread eviction across tasks and stop as soon as the gallery returns.
+let previewTrimTimer = 0;
+function schedulePreviewTrim() {
+  clearTimeout(previewTrimTimer);
+  const budget = 24 * 1024 * 1024;
+  function step() {
+    if (!document.hidden && !state.photoWall &&
+        !document.body.classList.contains("slideshow-open")) return;
+    trimThumbLowResWarmCache(budget, 48);
+    if (thumbLowResWarmBytes > budget && thumbLowResWarmCache.size)
+      previewTrimTimer = setTimeout(step, 50);
+  }
+  previewTrimTimer = setTimeout(step, 2500);
+}
+
+function trimThumbLowResWarmCache(budget = THUMB_LOW_RES_WARM_BUDGET_BYTES, batch = Infinity) {
   while (
-    thumbLowResWarmCache.size &&
-    (thumbLowResWarmBytes > THUMB_LOW_RES_WARM_BUDGET_BYTES ||
+    batch-- > 0 && thumbLowResWarmCache.size &&
+    (thumbLowResWarmBytes > budget ||
       thumbLowResWarmCache.size > THUMB_LOW_RES_WARM_MAX_ENTRIES)
   ) {
     const [url, entry] = thumbLowResWarmCache.entries().next().value;
@@ -1625,6 +1669,7 @@ async function runThumbPrefetchTick() {
 /* 滚动时只记账，真正的重排放在下一批开工前 —— 滚动事件一帧能来几十次，
    不该每次都重算一遍几千项的计划。 */
 function noteThumbPrefetchScroll() {
+  if (thumbIdleTimer) thumbLastUse = performance.now();
   thumbPrefetchScrollDirty = true;
   /* 滚动这段时间先别解码，见 pumpThumbDecodeAhead。 */
   thumbDecodeScrollQuietUntil =
@@ -1662,6 +1707,7 @@ document.addEventListener("visibilitychange", () => {
     /* 没人看的时候把离屏解码池收到四分之一，内存先还给系统；
        回到前台边滚边重新攒起来，攒的过程用户是感觉不到的。 */
     thumbTrimDecodePool(Math.floor(THUMB_DECODE_POOL_BUDGET / 4));
+    schedulePreviewTrim();
     return;
   }
   armThumbPrefetch({ force: true });

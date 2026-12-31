@@ -523,11 +523,7 @@ function setContextMapPrewarmSuspended(suspended) {
     frame.src = "about:blank";
     return;
   }
-  frame.loading = "eager";
-  frame.src =
-    "/map/index.html" +
-    `?mode=preview&network=${mapNetworkEnabled ? "1" : "0"}` +
-    `&revision=${Date.now()}`;
+  // The queue mounts its own frame on the first cache miss.
   scheduleVisibleContextMapPreviews();
 }
 

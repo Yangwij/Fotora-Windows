@@ -20,15 +20,35 @@ let camera = {
   dy: 0,
 };
 
+// Keep the full reversal buffer for quick changes of direction. During
+// long cruises let older, detached images go once a few screens are warm.
+const RECENT_GRACE_MS = 12000;
+let recentTimer = 0;
+function trimRecent() {
+  const screenPixels = innerWidth * innerHeight * (devicePixelRatio || 1) ** 2;
+  const target = Math.min(MAX_PIXELS, Math.max(12 * 1024 * 1024, screenPixels * 3));
+  while (recent.size && (pixels > target || recent.size > 384)) {
+    const [key, old] = recent.entries().next().value;
+    const remaining = old.used + RECENT_GRACE_MS - performance.now();
+    if (pixels <= MAX_PIXELS && recent.size <= 384 && remaining > 0) {
+      if (!recentTimer) recentTimer = setTimeout(() => {
+        recentTimer = 0;
+        trimRecent();
+      }, Math.ceil(remaining));
+      break;
+    }
+    recent.delete(key);
+    pixels -= old.area;
+    old.image.removeAttribute("src");
+  }
+}
+
 function remember(url, image) {
   if (recent.has(url)) return;
-  recent.set(url, image);
-  pixels += image.naturalWidth * image.naturalHeight;
-  while (pixels > MAX_PIXELS || recent.size > 384) {
-    const [key, old] = recent.entries().next().value;
-    recent.delete(key);
-    pixels -= old.naturalWidth * old.naturalHeight;
-  }
+  const area = image.naturalWidth * image.naturalHeight;
+  recent.set(url, { image, area, used: performance.now() });
+  pixels += area;
+  trimRecent();
 }
 export function trackWall(x, y, scale, width, height) {
   const time = performance.now(),
@@ -294,9 +314,10 @@ function pump() {
     // Another copy of this photo may have unmounted during a direct load.
     // Keep the pending job until onload so cancellation cannot clear its img.
     if (recent.has(url) && !pending.has(url)) {
-      const image = recent.get(url);
+      const entry = recent.get(url);
+      entry.used = performance.now();
       recent.delete(url);
-      recent.set(url, image);
+      recent.set(url, entry);
       commit(t, url);
       continue;
     }

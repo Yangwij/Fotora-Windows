@@ -293,12 +293,11 @@ function mapFilmstripItemWidth(item, kind = "album") {
   return Math.max(minWidth, Math.min(maxWidth, photoAspect(item) * height));
 }
 
+let mapFilmstripRevision = 0;
 function mapFilmstripVirtualModel(kind, photos) {
-  const signature =
-    `${kind}:${kind === "album" && state.albumMapAssignMode ? "assign" : "view"}:` +
-    photos.map((item) => Number(item.id)).join(",");
   const previous = mapFilmstripVirtualState.get(kind);
-  if (previous?.signature === signature) return previous;
+  if (previous?.photos === photos) return previous;
+  const signature = String(++mapFilmstripRevision);
   const gap = 4;
   const widths = new Array(photos.length);
   const prefixes = new Array(photos.length + 1);
@@ -331,11 +330,10 @@ function mapFilmstripVirtualModel(kind, photos) {
 
 function renderMapFilmstripWindow(
   kind,
-  { centerId = null, resetScroll = false } = {},
+  { centerId = null, resetScroll = false, photos = mapFilmstripPhotos(kind) } = {},
 ) {
   const { nav, track } = mapFilmstripElements(kind);
   if (!nav || !track) return;
-  const photos = mapFilmstripPhotos(kind);
   const selectedId = mapFilmstripSelectedId(kind);
   if (!photos.length) {
     nav.hidden = true;
@@ -874,18 +872,20 @@ function renderMapFilmstrip(kind, { resetScroll = false, reveal = true } = {}) {
     "location-assign-filmstrip",
     kind === "album" && state.albumMapAssignMode,
   );
-  const photos = mapFilmstripPhotos(kind);
   const deferred =
     kind === "locations"
       ? locationsMapFilmstripDeferred
       : albumMapFilmstripDeferred;
-  if (!photos.length || !reveal || deferred) {
+  const photos = reveal && !deferred ? mapFilmstripPhotos(kind) : [];
+  if (!photos.length) {
+    mapFilmstripVirtualState.delete(kind);
     nav.hidden = true;
     delete nav.dataset.filmstripEntered;
     syncLocationAssignApplyButton();
     return;
   }
   renderMapFilmstripWindow(kind, {
+    photos,
     centerId: mapFilmstripSelectedId(kind),
     resetScroll,
   });
@@ -926,7 +926,8 @@ function attemptMapFilmstripReveal(kind) {
   const fitDone =
     kind === "locations" ? locationsMapFitCompleted : albumMapFitCompleted;
   if (!fitDone || !mapFilmstripDisplayEnabled()) return;
-  if (!mapFilmstripPhotos(kind).length) return;
+  const source = kind === "locations" ? state.locationItemsRaw : state.albumMapItems;
+  if (!source?.some(item => (kind === "album" && state.albumMapAssignMode) || locationCoordinate(item))) return;
   revealMapFilmstripAfterFlight(kind);
 }
 
@@ -1040,7 +1041,7 @@ function bindMapFilmstrip(kind) {
         if ((start === 0 || left >= model.prefixes[start] + 600) &&
             (end === model.photos.length ||
              left + track.clientWidth <= model.prefixes[end] - 600)) return;
-        renderMapFilmstripWindow(kind);
+        renderMapFilmstripWindow(kind, { photos: model.photos });
       });
     },
     { passive: true },
@@ -2769,7 +2770,31 @@ function probeAlbumMapFrame() {
   check();
 }
 
+let albumMapReleaseTimer = 0;
+function scheduleAlbumMapRelease() {
+  const frame = albumMapFrame();
+  if (albumMapReleaseTimer || state.albumMapOpen || !frame?.getAttribute("src")) return;
+  // Keep quick returns warm, then unload WebGL and decoded tiles.
+  albumMapReleaseTimer = window.setTimeout(() => {
+    albumMapReleaseTimer = 0;
+    if (state.albumMapOpen || isAlbumMapView()) return;
+    cancelMapFilmstripScroll("album");
+    mapFilmstripVirtualState.delete("album");
+    const { track } = mapFilmstripElements("album");
+    if (track) {
+      track.replaceChildren();
+      delete track.dataset.windowKey;
+      delete track.dataset.itemsSignature;
+      delete track.dataset.virtual;
+    }
+    albumMapReady = albumMapFirstFrame = albumMapItemsReady = false;
+    frame.removeAttribute("src");
+  }, 1500);
+}
+
 function mountAlbumMap() {
+  window.clearTimeout(albumMapReleaseTimer);
+  albumMapReleaseTimer = 0;
   const frame = albumMapFrame();
   if (!frame) return;
   const mode = state.albumMapAssignMode ? "assign" : "normal";
@@ -2843,6 +2868,7 @@ function showAlbumMapView() {
 }
 
 function hideAlbumMapView() {
+  scheduleAlbumMapRelease();
   stopLocationsMetadataStream();
   const host = $("#albumMapHost");
   cancelMapEntryFade(albumMapEntryFade);
@@ -3399,6 +3425,7 @@ $("#locationAssignApply").addEventListener("click", () => {
   void applyLocationAssign();
 });
 albumMapFrame()?.addEventListener("load", () => {
+  if (!albumMapFrame()?.getAttribute("src")) return;
   syncAlbumMapRailState();
   /* load 只代表文档导航结束，不能清空此前已经收到的 ready / 首帧。
      否则第一次进入会在 ready 后再次归零，只能依赖第二轮消息恢复。 */

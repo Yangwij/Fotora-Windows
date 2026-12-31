@@ -2400,6 +2400,7 @@ function renderStatus() {
   /* quietUntil 是「这段时间别出声」：删照片那条链路上（挪文件、重读相簿、
      还有随后被激起的那次自动刷新）都不摆底下那条「正在…」 */
   const visible = !!state.busy && Date.now() >= quietUntil;
+  if (visible) bar.classList.toggle("export-status", !!state.exportTask);
   bar.inert = !visible;
   bar.setAttribute("aria-hidden", String(!visible));
   if (!visible) {

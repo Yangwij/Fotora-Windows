@@ -1312,15 +1312,33 @@ function Le() {
       () => window.removeEventListener(`message`, e)
     );
   }, [Y, Z, Dt]);
-  let Ot = (0, c.useCallback)(() => {
-      ((R.current = null), ce(null));
-    }, []),
+  let commitFocus = (0, c.useCallback)(
+      (targetFrame) => {
+        let world = D.current;
+        if (world) {
+          (clearTimeout(cameraGapTimer.current),
+            (cameraGapTimer.current = 0),
+            world.removeAttribute(`data-camera-gap-adjusting`),
+            world.setAttribute(`data-focus-motion`, `true`),
+            clearTimeout(focusMotionTimer),
+            (focusMotionTimer = window.setTimeout(() => {
+              ((focusMotionTimer = 0),
+                world.removeAttribute(`data-focus-motion`));
+            }, 700)),
+            world.offsetWidth);
+        }
+        (Y(), (R.current = targetFrame), ce(targetFrame));
+      },
+      [Y],
+    ),
+    Ot = (0, c.useCallback)(() => {
+      ++focusPreparationSequence;
+      stopWheelMotion();
+      commitFocus(null);
+    }, [commitFocus, stopWheelMotion]),
     kt = (0, c.useCallback)(() => {
-      if (
-        (it.current &&=
-          (window.clearTimeout(z.current), (z.current = 0), !1)),
-        I.current
-      ) {
+      if (it.current) return;
+      if (I.current) {
         (Z(), T({ type: `photo-wall:exit` }));
         return;
       }
@@ -1402,26 +1420,7 @@ function Le() {
       () => window.removeEventListener(`pointermove`, e)
     );
   }, [Q]);
-  let commitFocus = (0, c.useCallback)(
-      (targetFrame) => {
-        let world = D.current;
-        if (world) {
-          (clearTimeout(cameraGapTimer.current),
-            (cameraGapTimer.current = 0),
-            world.removeAttribute(`data-camera-gap-adjusting`),
-            world.setAttribute(`data-focus-motion`, `true`),
-            clearTimeout(focusMotionTimer),
-            (focusMotionTimer = window.setTimeout(() => {
-              ((focusMotionTimer = 0),
-                world.removeAttribute(`data-focus-motion`));
-            }, 700)),
-            world.offsetWidth);
-        }
-        (Y(), (R.current = targetFrame), ce(targetFrame));
-      },
-      [Y],
-    ),
-    toggleFocusMode = (0, c.useCallback)(() => {
+  let toggleFocusMode = (0, c.useCallback)(() => {
       let mode = He === se ? `minimal` : `center`;
       Ue(mode);
       try {
@@ -1430,7 +1429,7 @@ function Le() {
     }, [He]),
     jt = (0, c.useCallback)(
       (e, t) => {
-        if ((t.stopPropagation(), N.current || I.current || ue)) return;
+        if ((t.stopPropagation(), N.current || I.current || it.current || ue)) return;
         stopWheelMotion();
         if (e.item.kind === `album`) {
           T({ type: `photo-wall:navigate`, albumId: Number(e.item.albumId) });
@@ -1494,7 +1493,7 @@ function Le() {
             (tt.current = { pointerId: e.pointerId, mode: `window` }),
             Mt(e))
           : I.current ||
-            R.current ||
+            it.current || ue ||
             (Y(),
             cancelAnimationFrame(F.current),
             (tt.current = {
@@ -1559,7 +1558,7 @@ function Le() {
         Math.hypot(n, r) < 40 ||
         window.matchMedia(`(prefers-reduced-motion: reduce)`).matches
       ) {
-        N.current = !1;
+        setTimeout(() => { N.current = !1; }, 0);
         return;
       }
       startCameraInertia(n, r, () => {
@@ -1570,7 +1569,7 @@ function Le() {
     let e = E.current;
     if (!e) return;
     let t = (t) => {
-      if ((t.preventDefault(), I.current || R.current)) return;
+      if ((t.preventDefault(), I.current || it.current || L.current)) return;
       let n = e.getBoundingClientRect();
       if (t.ctrlKey || t.metaKey) {
         stopWheelMotion();
@@ -1651,7 +1650,7 @@ function Le() {
         onPointerCancel: Ft,
         onPointerLeave: Q,
         onClick: (e) => {
-          e.target === e.currentTarget && R.current && Ot();
+          !N.current && e.target === e.currentTarget && R.current && Ot();
         },
         children: [
           (0, u.jsx)(`div`, {

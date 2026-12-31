@@ -1,8 +1,7 @@
 const visibleAlbumItems = () => {
-  const items = extensionFilterBaseItems();
-  if (state.extensionFilter == null) return items;
-  return items.filter((item) =>
-    state.extensionFilter.has(extensionFilterKey(item)),
+  if (state.extensionFilter == null) return extensionFilterBaseItems();
+  return state.albumItems.filter(item =>
+    locationFilterMatches(item) && matchesMenuFilters(item, state),
   );
 };
 

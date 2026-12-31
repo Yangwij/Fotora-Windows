@@ -1,5 +1,5 @@
 use super::*;
-use clipboard_win::{formats, Clipboard, Setter};
+use clipboard_win::{options::DoClear, raw, Clipboard};
 use std::io::Cursor;
 use std::sync::atomic::{AtomicI64, Ordering};
 static EXPORT: AtomicI64 = AtomicI64::new(0);
@@ -9,12 +9,14 @@ impl Drop for ExportGuard {
         EXPORT.store(0, Ordering::Release);
     }
 }
-fn prepared(c: &Connection, id: i64) -> Result<(PathBuf, String, bool)> {
-    let (name,video,edited):(String,bool,bool)=c.query_row("SELECT effective_name,kind='video',editRevision IS NOT NULL FROM item_effective WHERE id=? AND ignored_at=0 AND deleted_at IS NULL",[id],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?)))?;
-    let original = media::preview(c, id, true, true)?;
+fn prepared(c: &Connection, id: i64) -> Result<(PathBuf, String, bool, PathBuf)> {
+    let (name, video, edited, path): (String, bool, bool, String) = c
+        .prepare_cached("SELECT effective_name,kind='video',editRevision IS NOT NULL,path FROM item_effective WHERE id=? AND ignored_at=0 AND deleted_at IS NULL")?
+        .query_row([id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?;
+    let original = PathBuf::from(path);
     let raw = media::raw(&original);
-    let file = if raw {
-        original
+    let file = if raw || !edited {
+        original.clone()
     } else {
         media::preview(c, id, false, !edited)?
     };
@@ -24,7 +26,7 @@ fn prepared(c: &Connection, id: i64) -> Result<(PathBuf, String, bool)> {
     } else if edited {
         target.set_extension(if video { "mp4" } else { "jpg" });
     }
-    Ok((file, target.to_string_lossy().into_owned(), video))
+    Ok((file, target.to_string_lossy().into_owned(), video, original))
 }
 fn copy_unique(source: &Path, folder: &Path, name: &str) -> Result<()> {
     let path = folder.join(name);
@@ -83,20 +85,19 @@ pub(crate) fn run(w: &tauri::WebviewWindow, dir: &Path, action: &str, args: V) -
         } else {
             None
         };
+        // Build the payload before taking the system lock. Replace stale formats
+        // only when the new data is ready, so paste cannot pick an older bitmap.
+        let paths = if bitmap.is_none() {
+            files.iter().map(|f| f.0.to_string_lossy().into_owned()).collect::<Vec<_>>()
+        } else {
+            Vec::new()
+        };
         let _clipboard = Clipboard::new_attempts(10).map_err(|e| e.to_string())?;
         if let Some(bytes) = bitmap {
-            formats::Bitmap
-                .write_clipboard(&bytes)
-                .map_err(|e| e.to_string())?;
+            raw::set_bitmap_with(&bytes, DoClear)
         } else {
-            let paths = files
-                .iter()
-                .map(|f| f.0.to_string_lossy().into_owned())
-                .collect::<Vec<_>>();
-            formats::FileList
-                .write_clipboard(&paths[..])
-                .map_err(|e| e.to_string())?;
-        }
+            raw::set_file_list_with(&paths, DoClear)
+        }.map_err(|e| e.to_string())?;
         return Ok(json!({"ok":true,"count":files.len()}));
     }
     let token = now();
@@ -121,12 +122,17 @@ pub(crate) fn run(w: &tauri::WebviewWindow, dir: &Path, action: &str, args: V) -
         ));
     };
     let mut dng = DngWorker::default();
+    let mut writer = exif_session::ExportWriter::default();
+    let mut last_progress = std::time::Instant::now();
     for (index, id) in ids.into_iter().enumerate() {
         if EXPORT.load(Ordering::Acquire) != token {
             break;
         }
-        progress("exporting", index);
-        match export_one(&c, id, &folder, &mut dng) {
+        if index == 0 || index + 1 == total || last_progress.elapsed().as_millis() >= 50 {
+            progress("exporting", index);
+            last_progress = std::time::Instant::now();
+        }
+        match export_one(&c, id, &folder, &mut dng, &mut writer) {
             Ok(true) => count += 1,
             Ok(false) => skipped += 1,
             Err(e) => failed.push(json!({"id":id,"reason":e.to_string()})),
@@ -196,14 +202,12 @@ impl DngWorker {
     }
 }
 
-fn export_one(c: &Connection, id: i64, folder: &Path, dng: &mut DngWorker) -> Result<bool> {
-    use std::{
-        io::Write,
-        os::windows::process::CommandExt,
-        process::{Command, Stdio},
-    };
-    let (source, name, video) = prepared(c, id)?;
-    let original = media::preview(c, id, true, true)?;
+fn export_one(
+    c: &Connection, id: i64, folder: &Path, dng: &mut DngWorker,
+    writer: &mut exif_session::ExportWriter,
+) -> Result<bool> {
+    use std::{os::windows::process::CommandExt, process::Command};
+    let (source, name, video, original) = prepared(c, id)?;
     if source == original
         && folder.join(&name).canonicalize().ok() == Some(original.canonicalize()?)
     {
@@ -220,7 +224,7 @@ fn export_one(c: &Connection, id: i64, folder: &Path, dng: &mut DngWorker) -> Re
             "-Orientation#=1".into(),
         ]);
     }
-    let mut stmt=c.prepare("SELECT strftime('%Y:%m:%d %H:%M:%S',taken_at_override/1000,'unixepoch','localtime'),gps_lat_override,gps_lon_override,gps_cleared,location_name_override,camera_override FROM item_metadata_overrides WHERE item_id=?")?;
+    let mut stmt=c.prepare_cached("SELECT strftime('%Y:%m:%d %H:%M:%S',taken_at_override/1000,'unixepoch','localtime'),gps_lat_override,gps_lon_override,gps_cleared,location_name_override,camera_override FROM item_metadata_overrides WHERE item_id=?")?;
     let mut rows = stmt.query([id])?;
     if let Some(row) = rows.next()? {
         if let Some(t) = row.get::<_, Option<String>>(0)? {
@@ -313,29 +317,7 @@ fn export_one(c: &Connection, id: i64, folder: &Path, dng: &mut DngWorker) -> Re
             std::io::copy(&mut fs::File::open(&source)?, &mut output)?;
         }
         if !args.is_empty() {
-            let mut cmd = Command::new(root().join("vendor/exiftool/exiftool.exe"))
-                .creation_flags(0x08000000)
-                .args([
-                    "-charset",
-                    "filename=UTF8",
-                    "-overwrite_original",
-                    "-@",
-                    "-",
-                ])
-                .stdin(Stdio::piped())
-                .stdout(Stdio::piped())
-                .stderr(Stdio::piped())
-                .spawn()?;
-            let mut input = cmd.stdin.take().unwrap();
-            for arg in args {
-                writeln!(input, "{arg}")?;
-            }
-            writeln!(input, "{}", tmp.0.display())?;
-            drop(input);
-            let result = cmd.wait_with_output()?;
-            if !result.status.success() {
-                return Err("无法写入导出副本的元数据".into());
-            }
+            writer.write(&args, &tmp.0)?;
         }
         copy_unique(&tmp.0, folder, &name)?;
     } else {
@@ -346,7 +328,7 @@ fn export_one(c: &Connection, id: i64, folder: &Path, dng: &mut DngWorker) -> Re
             r.get(0)
         })?;
     if let Some(vid) = companion.filter(|_| !video) {
-        export_one(c, vid, folder, dng)?;
+        export_one(c, vid, folder, dng, writer)?;
     }
     Ok(true)
 }
@@ -362,7 +344,12 @@ fn metadata_copy() {
     c.execute_batch(include_str!("../schema.sql")).unwrap();
     c.execute("INSERT INTO items(id,root_id,album_id,path,name,kind,size,mtime) VALUES(1,1,1,?,'照片.jpg','photo',1,1)",[path.to_str()]).unwrap();
     c.execute_batch("INSERT INTO item_metadata_overrides(item_id,taken_at_override,camera_override,updated_at) VALUES(1,1700000000000,'sony-a7m4',1)").unwrap();
-    assert!(export_one(&c, 1, &out, &mut DngWorker::default()).unwrap());
+    let (source, name, video, original) = prepared(&c, 1).unwrap();
+    assert_eq!(source, path);
+    assert_eq!(original, path);
+    assert_eq!(name, "照片.jpg");
+    assert!(!video);
+    assert!(export_one(&c, 1, &out, &mut DngWorker::default(), &mut Default::default()).unwrap());
     assert_eq!(before, fs::read(path).unwrap());
     let copy = fs::read(out.join("照片.jpg")).unwrap();
     assert!(copy.windows(8).any(|w| w == b"ILCE-7M4"));

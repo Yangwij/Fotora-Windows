@@ -133,3 +133,78 @@ pub(super) fn query(
         }
     }
 }
+
+
+// Each export owns its writer. Never send write commands to the import pool.
+#[derive(Default)]
+pub(super) struct ExportWriter(Option<Session>);
+
+impl ExportWriter {
+    pub(super) fn write(&mut self, args: &[String], path: &Path) -> Result<()> {
+        let name = path.to_str().ok_or("非 UTF-8 导出路径")?;
+        if !path.is_absolute() || name.contains(['\r', '\n', '\0'])
+            || args.iter().any(|a| a.contains(['\r', '\n', '\0']))
+        {
+            return Err("导出参数无效".into());
+        }
+        let mut request = b"-charset\nfilename=UTF8\n-overwrite_original\n-echo3\nstatus=${status}\n".to_vec();
+        for arg in args {
+            writeln!(request, "{arg}")?;
+        }
+        writeln!(request, "{name}\n-execute1")?;
+        let (reply, output) = mpsc::channel();
+        // An idle session may have expired during a long RAW conversion.
+        let session = match self.0.take() {
+            Some(s) => match s.input.send((request, reply)) {
+                Ok(()) => s,
+                Err(e) => {
+                    let fresh = start()?;
+                    fresh.input.send(e.0).map_err(|_| "ExifTool 启动失败")?;
+                    fresh
+                }
+            },
+            None => {
+                let fresh = start()?;
+                fresh.input.send((request, reply)).map_err(|_| "ExifTool 启动失败")?;
+                fresh
+            }
+        };
+        // A ready marker only indicates completion. Check this command's exit status.
+        match output.recv_timeout(Duration::from_secs(90)) {
+            Ok(bytes) => {
+                self.0 = Some(session);
+                if String::from_utf8_lossy(&bytes).lines().last() != Some("status=0") {
+                    return Err("无法写入导出副本的元数据".into());
+                }
+                Ok(())
+            }
+            Err(_) => {
+                let mut child = session.child.lock().unwrap();
+                let _ = child.kill();
+                let _ = child.wait();
+                Err("ExifTool 写入中断或超时".into())
+            }
+        }
+    }
+}
+
+#[test]
+fn export_reuses_writer_across_file_errors() -> Result<()> {
+    let dir = std::env::temp_dir().join(format!("fotora-writer-{}-{}", std::process::id(), now()));
+    fs::create_dir(&dir)?;
+    let mut writer = ExportWriter::default();
+    let args = ["-EXIF:Model=QA".to_owned()];
+    let pid = |w: &ExportWriter| w.0.as_ref().unwrap().child.lock().unwrap().id();
+    let path = dir.join("测试 1.jpg");
+    image::RgbImage::new(32, 32).save(&path)?;
+    writer.write(&args, &path)?;
+    let first = pid(&writer);
+    assert!(writer.write(&args, &dir.join("missing.jpg")).is_err());
+    assert!(writer.write(&["-Model=x\n-execute1".into()], &path).is_err());
+    writer.write(&["-EXIF:Model=SECOND".into()], &path)?;
+    assert_eq!(first, pid(&writer));
+    assert!(fs::read(&path)?.windows(6).any(|w| w == b"SECOND"));
+    fs::remove_file(path)?;
+    fs::remove_dir(dir)?;
+    Ok(())
+}

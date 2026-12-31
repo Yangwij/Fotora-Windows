@@ -1018,7 +1018,7 @@ function Xe() {
     Ct = (0, u.useCallback)(
       (e) => {
         let t = D.current;
-        if (((t.frame = 0), j.current || ot.current || F.current)) {
+        if (((t.frame = 0), ot.current || F.current)) {
           $();
           return;
         }
@@ -1081,7 +1081,7 @@ function Xe() {
     let e = S.current;
     if (!e) return;
     let t = (e) => {
-      if ((e.preventDefault(), F.current || j.current)) return;
+      if ((e.preventDefault(), F.current || N.current || ot.current)) return;
       if ((q(), Q(), e.ctrlKey || e.metaKey)) {
         ($(), St(e.deltaY));
         return;
@@ -1108,7 +1108,7 @@ function Xe() {
   }, [W, q, Q, $, e, J, Ct, St]);
   let Tt = (e) => {
       e.button !== 0 ||
-        x ||
+        x || N.current ||
         F.current ||
         (q(),
         Q(),
@@ -1178,7 +1178,7 @@ function Xe() {
       W();
     }, [W, e]));
   let Ot = (e) => {
-      if (F.current) return;
+      if (F.current || N.current) return;
       if (w.current) {
         w.current = !1;
         return;
@@ -1196,11 +1196,8 @@ function Xe() {
       });
     },
     kt = (0, u.useCallback)(() => {
-      if (
-        (N.current &&=
-          (window.clearTimeout(M.current), (M.current = 0), !1)),
-        F.current
-      ) {
+      if (N.current) return;
+      if (F.current) {
         (xt(), qe({ type: `photo-wall:exit` }));
         return;
       }
@@ -1210,7 +1207,7 @@ function Xe() {
     }, [q, Q, $, xt]),
     At = (0, u.useCallback)(() => {
       !F.current && j.current && !N.current
-        ? (q(),
+        ? (q(), Q(), $(),
           (j.current = null),
           h(null),
           (N.current = !0),
@@ -1224,7 +1221,7 @@ function Xe() {
               : ve,
           )))
         : kt();
-    }, [q, kt]);
+    }, [q, Q, $, kt]);
   if (
     ((0, u.useEffect)(() => {
       let e = (e) => {
