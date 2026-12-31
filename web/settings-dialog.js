@@ -207,9 +207,14 @@
           title: "相簿栏入口",
           rows: [
             {
-              type: "toggle",
-              key: "hoverExpandSidebar",
-              label: "悬停展开相簿栏",
+              type: "select",
+              key: "sidebarCollapseMode",
+              label: "相簿栏收起方式",
+              options: [
+                ["hidden", "完全隐藏"],
+                ["covers", "仅显示封面"],
+                ["hover", "鼠标靠近时展开"],
+              ],
             },
             {
               type: "toggle",
@@ -668,7 +673,8 @@
       return;
     }
     if (row.type === "select") {
-      settingsDraft[row.key] = Number(value);
+      const option = row.options.find(([key]) => String(key) === value);
+      if (option) settingsDraft[row.key] = option[0];
       return;
     }
     if (row.type === "titlebar") {

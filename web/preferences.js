@@ -140,7 +140,7 @@ function snapshotSettingsDraft() {
     hideLibraryTimeButtons,
     hideBackToTop,
     hideAlbumPhotoWall,
-    hoverExpandSidebar,
+    sidebarCollapseMode,
     transparentTitlebar,
     titlebarBlur,
     windowControlsStyle,
@@ -406,24 +406,15 @@ function applySettingsDraft() {
   try {
     localStorage.setItem(HIDE_ALBUM_PHOTO_WALL_KEY, String(hideAlbumPhotoWall));
   } catch {}
-  const nextHoverExpandSidebar = draft.hoverExpandSidebar === true;
-  const hoverExpandSidebarChanged =
-    hoverExpandSidebar !== nextHoverExpandSidebar;
-  hoverExpandSidebar = nextHoverExpandSidebar;
-  document.documentElement.classList.toggle(
-    "sidebar-hover-expand",
-    hoverExpandSidebar,
-  );
-  try {
-    localStorage.setItem(HOVER_EXPAND_SIDEBAR_KEY, String(hoverExpandSidebar));
-  } catch {}
-  if (hoverExpandSidebar) {
+  if (sidebarCollapseMode !== draft.sidebarCollapseMode) {
     closeSidebarHoverPeek({ immediate: true });
-    if (sidebarRailCollapsed) syncSidebarHoverPeekMode();
-    else setSidebarRailCollapsed(true);
-  } else if (hoverExpandSidebarChanged) {
-    closeSidebarHoverPeek({ immediate: true });
-    syncSidebarHoverPeekMode();
+    setSidebarCollapseMode(draft.sidebarCollapseMode);
+    try {
+      localStorage.setItem(SIDEBAR_COLLAPSE_MODE_KEY, sidebarCollapseMode);
+      localStorage.setItem(HOVER_EXPAND_SIDEBAR_KEY, String(hoverExpandSidebar));
+    } catch {}
+    // Changing modes also changes the collapsed width and cached grid layout.
+    setSidebarRailCollapsed(hoverExpandSidebar || sidebarRailCollapsed, { animate: false });
   }
   showLibraryTimeline = draft.showLibraryTimeline === true;
   try {

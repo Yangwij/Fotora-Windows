@@ -491,14 +491,26 @@ function libraryTimelineDateAtRatio(ratio) {
   return libraryTimelineGroupLabel(state.items[index]);
 }
 
+// Clip a single glass layer. The pointer is the exposed half of a 10px
+// square rotated 45 degrees, with no second fill over the bubble.
+function setFrostedBubbleShape(bubble, offset = 0) {
+  const w = bubble.offsetWidth + 7;
+  const h = bubble.offsetHeight;
+  const y = Math.max(15, Math.min(h - 15, h / 2 + offset));
+  const outline = `M15 0 H${w-8} q8 0 8 8 V${h-8} q0 8 -8 8 H15 q-8 0 -8 -8 V${y+7} l-7 -7 7 -7 V8 q0 -8 8 -8 Z`;
+  bubble.style.setProperty("--tip-shape", `path("${outline}")`);
+}
+
 function updateLibraryTimelineBubble(ratio) {
   const host = $("#libraryTimelineScrubber");
   const bubble = $("#libraryTimelineBubble");
   if (!host || !bubble) return;
   const span = Math.max(0, host.clientHeight - 28);
-  bubble.textContent = libraryTimelineShowsTime()
-    ? libraryTimelineDateAtRatio(ratio)
-    : "";
+  const label = libraryTimelineShowsTime() ? libraryTimelineDateAtRatio(ratio) : "";
+  if (bubble.textContent !== label) {
+    bubble.textContent = label;
+    if (label) setFrostedBubbleShape(bubble);
+  }
   bubble.style.top = `${(14 + ratio * span).toFixed(2)}px`;
 }
 

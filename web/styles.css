@@ -1235,7 +1235,7 @@ html.sidebar-hover-expand
 /* 收起相簿栏前记住的相簿行：鼠标虽然已经移到左上角按钮，
    这一行仍保持原有悬浮态，随后跟列表一起缓慢淡出。
    这段记忆只服务于收起动画，不能在普通页面状态中继续显示阴影。 */
-.sidebar.is-rail-animating .nav-item.rail-hover-memory {
+:where(html:not(.sidebar-covers)) .sidebar.is-rail-animating .nav-item.rail-hover-memory {
   background: var(--hover);
   transform: scale(var(--hover-zoom-nav-row));
   box-shadow:
@@ -1453,7 +1453,7 @@ html.sidebar-hover-expand
 }
 /* 「最近删除」固定在底栏，但静止时仍保持普通导航行的透明层级。 */
 /* 只有普通相簿确实在按钮后方时，收起动画才保留这张悬浮灰卡。 */
-.sidebar.is-rail-animating #trashNavBtn.has-album-under.rail-hover-memory {
+:where(html:not(.sidebar-covers)) .sidebar.is-rail-animating #trashNavBtn.has-album-under.rail-hover-memory {
   color: var(--text);
   background: color-mix(in srgb, var(--sidebar-bg) 68%, transparent);
   -webkit-backdrop-filter: blur(16px) saturate(145%);
@@ -3776,15 +3776,7 @@ html.context-preview-open .library-timeline-scrubber {
   position: absolute;
   right: calc(100% + 9px);
   transform: translateY(-50%);
-  padding: 6px 11px;
-  border: 1px solid color-mix(in srgb, var(--text) 10%, transparent);
-  border-radius: 9px;
-  background: var(--main-bg);
-  color: var(--text);
-  box-shadow: 0 7px 22px rgba(0, 0, 0, 0.15);
-  font-size: 13px;
   font-weight: 600;
-  line-height: 1.1;
   white-space: nowrap;
   pointer-events: none;
   opacity: 0;
@@ -12840,4 +12832,167 @@ html.transparent-titlebar.selection-right-material-near
 }
 @media (prefers-reduced-motion: reduce) {
   #selbar.floating-selection { transition: none; }
+}
+
+
+/* Keep row and thumbnail geometry stable as the shell changes width. */
+html.sidebar-covers .sidebar.is-rail-collapsed {
+  width: 87px;
+  background: var(--sidebar-bg);
+  border-right: 1px solid var(--sep);
+  z-index: 3;
+}
+html.sidebar-covers .sidebar:is(.is-rail-animating, .is-rail-collapsed) {
+  overflow: clip;
+}
+html.sidebar-covers .sidebar :is(.sidebar-list, .sidebar-foot) {
+  width: 100%;
+  opacity: 1;
+}
+html.sidebar-covers .sidebar .sidebar-list {
+  pointer-events: auto;
+  overflow-x: hidden;
+}
+html.sidebar-covers .sidebar.is-rail-collapsed .nav-library-picker {
+  display: none;
+}
+html.sidebar-covers .sidebar.is-rail-collapsed + .main #toolbarLeftZone {
+  padding-left: 0;
+}
+html.sidebar-covers .sidebar.is-rail-collapsed + .main .toolbar-center {
+  transform: none;
+}
+html.sidebar-covers .sidebar.is-rail-collapsed + .main .content {
+  --content-padding-left: var(--content-gutter);
+}
+html.sidebar-covers.sidebar-rail-is-collapsed #sidebarRailBtn .sidebar-rail-visual {
+  background: transparent;
+}
+/* Use the requested state, independent of the temporary grid measurement pass. */
+/* Scale the 30px cover around its center without reflowing the row. */
+html.sidebar-covers.sidebar-rail-is-collapsed .sidebar-list .nav-item > .thumb {
+  transform-origin: center;
+  scale: calc(38 / 30);
+}
+@media (prefers-reduced-motion: no-preference) {
+  html.sidebar-covers.sidebar-rail-motion-active .sidebar-list .nav-item > .thumb {
+    transition: scale var(--sidebar-motion-duration) var(--sidebar-motion-ease);
+  }
+}
+html.sidebar-covers.sidebar-rail-is-collapsed .sidebar .nav-item {
+  margin-left: 0;
+}
+html.sidebar-covers.sidebar-rail-is-collapsed .sidebar :is(
+  .sidebar-title, .nav-label, .nav-chevron, .sidebar-trash-label, .sidebar-foot-count
+) {
+  opacity: 0;
+  pointer-events: none;
+}
+html.sidebar-covers .sidebar.is-rail-animating :is(.nav-label, .sidebar-trash-label) {
+  text-overflow: clip;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html.sidebar-covers.sidebar-rail-motion-active .sidebar .nav-item {
+    transition-property: background, transform, box-shadow, margin-left;
+    transition-duration: var(--motion-duration-feedback), var(--motion-duration-control),
+      var(--motion-duration-control), var(--sidebar-motion-duration);
+    transition-timing-function: var(--ease-out), var(--ease-out), var(--ease-out),
+      var(--sidebar-motion-ease);
+  }
+  /* Keep the fade continuous on reversal. The moving edge clips long names. */
+  html.sidebar-covers:not(.app-initializing) .sidebar :is(
+    .sidebar-title, .nav-label, .nav-chevron, .sidebar-trash-label, .sidebar-foot-count
+  ) {
+    transition: opacity 340ms cubic-bezier(.32, 0, .48, 1);
+  }
+  html.sidebar-covers.sidebar-rail-is-collapsed:not(.app-initializing) .sidebar :is(
+    .sidebar-title, .nav-label, .nav-chevron, .sidebar-trash-label, .sidebar-foot-count
+  ) {
+    transition: opacity 285ms cubic-bezier(.3, .08, .36, 1);
+  }
+}
+.sidebar-cover-tip {
+  position: fixed;
+  transform: translateY(-50%);
+  z-index: 100;
+  pointer-events: none;
+  max-width: min(360px, 65vw);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.library-timeline-bubble,
+.sidebar-cover-tip {
+  padding: 6px 10px;
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.45;
+  box-shadow: 0 0 0 1px var(--sep), 0 2px 5px #0000000a, 0 6px 18px #00000017;
+}
+:is(.sidebar-cover-tip, .library-timeline-bubble)::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 -7px;
+  z-index: -1;
+  clip-path: var(--tip-shape);
+  background: var(--sidebar-bg);
+}
+.library-timeline-bubble::before {
+  inset: 0 -7px 0 0;
+  transform: scaleX(-1);
+}
+@supports (backdrop-filter: blur(1px)) {
+  :is(.sidebar-cover-tip, .library-timeline-bubble)::before {
+    background: color-mix(in srgb, var(--sidebar-bg) 84%, transparent);
+    backdrop-filter: blur(14px) saturate(125%);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sidebar-cover-tip.is-following {
+    transition: top 135ms cubic-bezier(.2, .75, .25, 1);
+  }
+}
+.sidebar-cover-tip > span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+.sidebar-cover-tip[hidden] {
+  display: none;
+}
+
+/* During a photo-grid transition only the reveal edge moves. The main viewport
+   stays full width and the photo grid remains anchored to its right edge. */
+html .sidebar.rail-fixed-viewport.is-rail-animating {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--sidebar-current, var(--sidebar-w));
+  background: var(--sidebar-bg);
+  border-right-color: transparent;
+  z-index: 0;
+  transition: none;
+}
+.sidebar.rail-fixed-viewport + .main {
+  z-index: 2;
+}
+.sidebar.rail-fixed-viewport + .main .content {
+  padding-left: var(--content-gutter);
+  transition-property: filter, transform, opacity;
+}
+.sidebar.rail-fixed-viewport + .main #toolbarLeftZone {
+  padding-left: 0;
+  transition: none;
+}
+.sidebar.rail-fixed-viewport + .main .toolbar-center {
+  transform: none;
+  transition: none;
+}
+.rail-motion-divider {
+  position: absolute;
+  inset: 0 auto 0 -1px;
+  width: 1px;
+  background: var(--sep);
+  pointer-events: none;
+  z-index: 4;
 }

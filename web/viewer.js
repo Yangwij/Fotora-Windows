@@ -6217,7 +6217,8 @@ function handleViewerBackgroundClick(event) {
   }
   closeViewerWithBackgroundAnimation();
 }
-$("#viewerStage").addEventListener("click", (e) => {
+$("#viewerStage").addEventListener("click", handleViewerStageClick);
+function handleViewerStageClick(e) {
   if (viewerTopDragging || performance.now() < viewerTopClickSuppressedUntil) {
     e.preventDefault();
     e.stopPropagation();
@@ -6258,7 +6259,7 @@ $("#viewerStage").addEventListener("click", (e) => {
     return;
   }
   handleViewerBackgroundClick(e);
-});
+}
 
 function bindViewerLiveButton(button) {
   if (!button || button.dataset.bound === "true") return;
@@ -6320,6 +6321,7 @@ function bindWindowDragSurface(
   {
     onDragStart,
     onDragEnd,
+    onSurfaceClick,
     exitMaximized = false,
     isIgnoredTarget = () => false,
   } = {},
@@ -6515,10 +6517,11 @@ function bindWindowDragSurface(
       e.preventDefault();
       return;
     }
+    onSurfaceClick?.(e);
   });
 
   surface.addEventListener("dblclick", (e) => {
-    if (surface === $("#viewerTopClose") && $("#viewerStage").classList.contains("spatial-active")) return;
+    if (onSurfaceClick) return;
     if (e.target.closest?.("#sidebarRailBtn")) return;
     if (isIgnoredTarget(e.target)) return;
     e.preventDefault();
@@ -6531,6 +6534,7 @@ function bindWindowDragSurface(
 }
 
 bindWindowDragSurface($("#viewerTopClose"), {
+  onSurfaceClick: handleViewerStageClick,
   onDragStart: () => {
     viewerTopDragging = true;
   },

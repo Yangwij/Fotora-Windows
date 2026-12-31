@@ -699,15 +699,17 @@ function syncSidebarRailInteractionState() {
   const title = $("#sidebarTitle");
   const back = $("#backBtn");
   const exposed = !sidebarRailCollapsed || sidebarHoverPeekOpen;
-  list.inert = !exposed;
-  foot.inert = !exposed;
+  hideSidebarTip();
+  const navigationVisible = exposed || sidebarCollapseMode === "covers";
+  list.inert = !navigationVisible;
+  foot.inert = !navigationVisible;
   const actionsCollapsed =
     sidebarRailCollapsed &&
     !sidebarHoverPeekOpen &&
     actions?.parentElement === sidebar.querySelector(".sidebar-head");
   if (actions) actions.inert = actionsCollapsed;
-  list.setAttribute("aria-hidden", String(!exposed));
-  foot.setAttribute("aria-hidden", String(!exposed));
+  list.setAttribute("aria-hidden", String(!navigationVisible));
+  foot.setAttribute("aria-hidden", String(!navigationVisible));
   actions?.setAttribute("aria-hidden", String(actionsCollapsed));
   title.setAttribute("aria-hidden", String(!exposed));
   /* 主内容里的返回键与浮层不属于同一交互层：浮层展开时它仍保持收起态。 */
@@ -1122,6 +1124,9 @@ function captureRailItems({ useLayout = false, include = null } = {}) {
     layouts,
     scrollTop: content.scrollTop,
     timeline: $("#libraryTimelineModes")?.getBoundingClientRect(),
+    edge: railMotion?.divider?.getBoundingClientRect().right ?? contentRect.left,
+    titleX: $(".toolbar-center").getBoundingClientRect().left,
+    backX: $("#backBtn").getBoundingClientRect().left,
     contentLeft: contentRect.left,
     contentTop: contentRect.top,
     contentBottom: contentRect.bottom,
@@ -1438,6 +1443,42 @@ function animateRailTimeline(from, to, duration) {
   ], { duration, easing, fill: "both" });
 }
 
+// The right-anchored photo canvas already has its own FLIP animation.
+// Keep its viewport fixed too, so moving the edge never resizes the grid.
+function animateRailViewport(start, target, duration, animations) {
+  const sidebar = $("#sidebar");
+  const main = $(".main");
+  const divider = document.createElement("div");
+  divider.className = "rail-motion-divider";
+  divider.setAttribute("aria-hidden", "true");
+  sidebar.parentElement.append(divider);
+  const easing = getComputedStyle(document.documentElement)
+    .getPropertyValue("--sidebar-motion-ease").trim() || NAV_EASE;
+  const timing = { duration, easing, fill: "both" };
+  const edges = [start.edge, target.edge];
+  animations.push(
+    main.animate(edges.map(x => ({ clipPath: `inset(0 0 0 ${x}px)` })), timing),
+    divider.animate(edges.map(x => ({ transform: `translateX(${x}px)` })), timing),
+  );
+  // Preserve the trailing inset and rounded corners until layout takes over.
+  if (sidebarCollapseMode === "covers") {
+    const width = sidebar.getBoundingClientRect().width;
+    for (const row of sidebar.querySelectorAll(".nav-item.is-active, #trashNavBtn.is-active")) {
+      animations.push(row.animate(edges.map(x => ({
+        clipPath: `inset(0 ${Math.max(0, width - x)}px 0 0 round 12px)`,
+      })), timing));
+    }
+  }
+  for (const [el, key] of [[$(".toolbar-center"), "titleX"], [$("#backBtn"), "backX"]]) {
+    if (!el.offsetWidth) continue;
+    const left = el.getBoundingClientRect().left;
+    animations.push(el.animate([start, target].map(snapshot => ({
+      translate: `${snapshot[key] - left}px 0px`,
+    })), timing));
+  }
+  return divider;
+}
+
 function finishRailMotion({ settlePhotoGrid = true } = {}) {
   if (!railMotion) return;
   const motion = railMotion;
@@ -1452,6 +1493,14 @@ function finishRailMotion({ settlePhotoGrid = true } = {}) {
     }
   }
   for (const animation of motion.animations) animation.cancel();
+  if (motion.divider) {
+    motion.divider.remove();
+    const sidebar = $("#sidebar");
+    sidebar.classList.add("is-rail-measuring");
+    sidebar.classList.remove("rail-fixed-viewport");
+    void sidebar.offsetWidth;
+    sidebar.classList.remove("is-rail-measuring");
+  }
   restoreRailGrids(motion.grids);
   if (photoGridLayoutFrame) {
     cancelAnimationFrame(photoGridLayoutFrame);
@@ -1474,7 +1523,10 @@ function finishRailMotion({ settlePhotoGrid = true } = {}) {
     scheduleVisibleGalleryImageSweep();
     railLayoutCache = null;
   }
-  document.documentElement.classList.remove("sidebar-rail-motion-active");
+  // A reversal must retain the live CSS transitions until the new target is set.
+  if (settlePhotoGrid || sidebarCollapseMode !== "covers") {
+    document.documentElement.classList.remove("sidebar-rail-motion-active");
+  }
   if (settlePhotoGrid && galleryZoomPending) queueMicrotask(drainGalleryZoom);
 }
 
@@ -1559,6 +1611,11 @@ function setSidebarRailCollapsed(collapsed, { animate = true } = {}) {
     const grids = freezeRailGrids();
     prepareRailTargetItems(start, target);
     const base = captureRailItems({ include: target.items });
+    // Grouped views, maps and mixed grids also have in-flow headers.
+    const fixedViewport = !hoverExpandSidebar && grids.length === 1 && grids[0].anchor &&
+      grids[0].grid.matches("#content > .photo-grid:only-child") &&
+      !document.body.classList.contains("filmstrip-view-mode");
+    sidebar.classList.toggle("rail-fixed-viewport", fixedViewport);
 
     sidebar.classList.toggle("is-rail-collapsed", sidebarRailCollapsed);
     /* 收 / 推的整段时间里先停用分界线，避免它跟着右边缘扫过
@@ -1581,7 +1638,10 @@ function setSidebarRailCollapsed(collapsed, { animate = true } = {}) {
     if (duration <= 0) sidebar.classList.remove("is-rail-animating");
     const timeline = animateRailTimeline(start.timeline, target.timeline, duration);
     const animations = animateRailItems(start, base, target, duration);
+    const divider = fixedViewport
+      ? animateRailViewport(start, target, duration, animations) : null;
     const motion = {
+      divider,
       timeline,
       animations,
       grids,
@@ -1609,6 +1669,51 @@ function setSidebarRailCollapsed(collapsed, { animate = true } = {}) {
   syncSidebarRailInteractionState();
   syncSidebarRailButtonState();
 }
+
+// The list clips overflow, so place the label outside its scroll container.
+const sidebarTip = document.createElement("div");
+sidebarTip.className = "sidebar-cover-tip";
+sidebarTip.setAttribute("aria-hidden", "true");
+sidebarTip.hidden = true;
+const sidebarTipLabel = document.createElement("span");
+sidebarTip.append(sidebarTipLabel);
+document.body.append(sidebarTip);
+let sidebarTipGapTimer;
+function hideSidebarTip() {
+  clearTimeout(sidebarTipGapTimer);
+  sidebarTip.classList.remove("is-following");
+  sidebarTip.hidden = true;
+}
+$("#sidebar").addEventListener("pointerover", (event) => {
+  const sidebar = $("#sidebar");
+  if (sidebarCollapseMode !== "covers" || !sidebarRailCollapsed || event.buttons ||
+      sidebar.classList.contains("is-rail-animating")) return;
+  const row = event.target.closest(".nav-item, #trashNavBtn");
+  const label = row?.querySelector(".nav-label, .sidebar-trash-label");
+  if (!label || row.contains(event.relatedTarget)) return;
+  const rect = row.getBoundingClientRect();
+  clearTimeout(sidebarTipGapTimer);
+  sidebarTip.classList.toggle("is-following", !sidebarTip.hidden);
+  sidebarTipLabel.textContent = label.textContent.trim();
+  sidebarTip.style.left = sidebar.getBoundingClientRect().right + 8 + "px";
+  sidebarTip.hidden = false;
+  const edge = sidebarTip.offsetHeight / 2 + 8;
+  const center = rect.top + rect.height / 2;
+  const top = Math.max(edge, Math.min(innerHeight - edge, center));
+  sidebarTip.style.top = top + "px";
+  setFrostedBubbleShape(sidebarTip, center - top);
+  row.addEventListener("pointerleave", (leave) => {
+    // Bridge the narrow gap between rows without delaying exits from the rail.
+    const next = leave.relatedTarget;
+    if (!(next instanceof Element) || !sidebar.contains(next)) return hideSidebarTip();
+    if (next.closest(".nav-item, #trashNavBtn")) return;
+    sidebarTipGapTimer = setTimeout(hideSidebarTip, 55);
+  }, { once: true });
+});
+$("#sidebar").addEventListener("pointerleave", hideSidebarTip);
+$("#sidebarList").addEventListener("scroll", hideSidebarTip, { passive: true });
+document.addEventListener("pointerdown", hideSidebarTip, true);
+window.addEventListener("blur", hideSidebarTip);
 
 function toggleSidebarRail() {
   if (contextMenuOpen || !$("#viewer").hidden) return;

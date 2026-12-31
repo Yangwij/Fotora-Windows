@@ -371,6 +371,7 @@ const SHOW_LIBRARY_TIMELINE_KEY = "show-library-timeline";
 const HIDE_LIBRARY_TIME_BUTTONS_KEY = "hide-library-time-buttons";
 const HIDE_BACK_TO_TOP_KEY = "hide-back-to-top";
 const HIDE_ALBUM_PHOTO_WALL_KEY = "sidebar-hide-album-photo-wall";
+const SIDEBAR_COLLAPSE_MODE_KEY = "sidebar-collapse-mode";
 const HOVER_EXPAND_SIDEBAR_KEY = "sidebar-hover-expand";
 const SIDEBAR_RAIL_COLLAPSED_KEY = "sidebar-rail-collapsed";
 const PHOTO_LAYOUT_KEY = "photo-layout-mode";
@@ -1073,13 +1074,21 @@ function readHideAlbumPhotoWall() {
   }
 }
 
-function readHoverExpandSidebar() {
+function readSidebarCollapseMode() {
   try {
-    const stored = localStorage.getItem(HOVER_EXPAND_SIDEBAR_KEY);
-    return stored === null ? false : stored === "true";
+    return localStorage.getItem(SIDEBAR_COLLAPSE_MODE_KEY) ??
+      (localStorage.getItem(HOVER_EXPAND_SIDEBAR_KEY) === "true" ? "hover" : "hidden");
   } catch {
-    return false;
+    return "hidden";
   }
+}
+
+function setSidebarCollapseMode(mode) {
+  sidebarCollapseMode = ["covers", "hover"].includes(mode) ? mode : "hidden";
+  hoverExpandSidebar = sidebarCollapseMode === "hover";
+  const classes = document.documentElement.classList;
+  classes.toggle("sidebar-hover-expand", hoverExpandSidebar);
+  classes.toggle("sidebar-covers", sidebarCollapseMode === "covers");
 }
 
 function readSidebarRailCollapsed() {
@@ -1222,11 +1231,8 @@ let showLibraryTimeline = readShowLibraryTimeline();
 let hideLibraryTimeButtons = readHideLibraryTimeButtons();
 let hideBackToTop = readHideBackToTop();
 let hideAlbumPhotoWall = readHideAlbumPhotoWall();
-let hoverExpandSidebar = readHoverExpandSidebar();
-document.documentElement.classList.toggle(
-  "sidebar-hover-expand",
-  hoverExpandSidebar,
-);
+let sidebarCollapseMode, hoverExpandSidebar;
+setSidebarCollapseMode(readSidebarCollapseMode());
 let transparentTitlebar = readTransparentTitlebar();
 let titlebarBlur = readBlurTitlebar();
 ({ transparentTitlebar, titlebarBlur } = normalizeTitlebarPresentation(
@@ -1373,6 +1379,7 @@ function persistentSettingsSnapshot() {
     hideLibraryTimeButtons,
     hideBackToTop,
     hideAlbumPhotoWall,
+    sidebarCollapseMode,
     hoverExpandSidebar,
     transparentTitlebar,
     titlebarBlur,
@@ -1512,12 +1519,10 @@ function applyPersistentSettings(settings) {
   if (typeof settings.hideAlbumPhotoWall === "boolean") {
     hideAlbumPhotoWall = settings.hideAlbumPhotoWall;
   }
-  if (typeof settings.hoverExpandSidebar === "boolean") {
-    hoverExpandSidebar = settings.hoverExpandSidebar;
-    document.documentElement.classList.toggle(
-      "sidebar-hover-expand",
-      hoverExpandSidebar,
-    );
+  if (typeof settings.sidebarCollapseMode === "string") {
+    setSidebarCollapseMode(settings.sidebarCollapseMode);
+  } else if (typeof settings.hoverExpandSidebar === "boolean") {
+    setSidebarCollapseMode(settings.hoverExpandSidebar ? "hover" : "hidden");
   }
   if (typeof settings.transparentTitlebar === "boolean") {
     transparentTitlebar = settings.transparentTitlebar;
