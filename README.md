@@ -56,10 +56,18 @@ Fotora 支持 64 位 Windows 10 和 Windows 11，依赖 Microsoft Edge WebView2 
 
 **模型仅限非商业科学研究和学术开发。** [Apple 模型许可](https://github.com/apple-aiml-research/ml-sharp/blob/main/LICENSE_MODEL)明确排除产品开发、商业利用及在商业产品或服务中的使用。
 
-[下载 Fotora SHARP 科研运行环境](https://github.com/Yangwij/Fotora-SHARP/releases/latest) · [解压说明与许可](https://github.com/Yangwij/Fotora-SHARP#readme)
+[夸克网盘下载](https://pan.quark.cn/s/f2a754303c7f) · [GitHub 分卷下载](https://github.com/Yangwij/Fotora-SHARP/releases/latest) · [环境说明与许可](https://github.com/Yangwij/Fotora-SHARP#readme)
 
-- **运行环境**　需要兼容的 NVIDIA 显卡和 CUDA 驱动。Fotora 安装版和便携版均不包含模型权重。独立科研环境包含七个压缩文件，共约 4.09 GiB。
-- **配置与切换**　将各包解压至同一目录，在设置中选择包含 `python.exe` 和 `sharp.pt` 的 `SHARP` 文件夹。校验通过后，在照片查看器中按 **V** 键可切换空间照片模式。
+空间照片需要兼容的 NVIDIA 显卡及支持 CUDA 的驱动。Fotora 安装版和便携版均不包含 SHARP 运行环境，以下两种下载方式任选其一。
+
+- **夸克网盘**　下载完整压缩包，解压到本地固定位置。解压后的运行环境需保留在该位置。
+- **GitHub**　下载全部七个压缩文件，放在同一目录。使用 7-Zip 将五个独立的 `.7z` 文件和模型分卷 `.7z.001` 解压到同一个空目录。`.7z.002` 会自动读取。
+
+### 配置与查看
+
+1. 打开 Fotora 的「设置」，开启「空间照片」。若未自动弹出文件夹选择窗口，点击「SHARP 运行环境」旁的「选择文件夹」。
+2. 选择解压后直接包含 `python.exe`、`sharp.pt` 和 `worker.py` 的文件夹。若外层目录中还有一层 `SHARP`，需进入内层目录。等待状态显示「已就绪」。
+3. 在图库中打开一张静态照片，按 **V** 键生成空间照片。生成完成后，移动鼠标即可改变观察视角。再次按 **V** 键返回普通照片视图。
 
 ## 从源码构建
 
