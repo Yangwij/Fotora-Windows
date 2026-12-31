@@ -3,5 +3,5 @@
   "identifier": "com.fotora.sharpbase",
   "build": {},
   "app": { "windows": [] },
-  "bundle": { "active": false, "icon": ["../assets/fotora.ico"] }
+  "bundle": { "active": false, "icon": ["../web/fotora.ico"] }
 }

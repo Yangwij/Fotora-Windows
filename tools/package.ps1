@@ -7,7 +7,7 @@ try {
     $out = Join-Path $root 'dist/Fotora'
     if (Test-Path $out) { throw 'Move the previous dist/Fotora directory before packaging.' }
     New-Item -ItemType Directory -Path $out -Force | Out-Null
-    foreach ($folder in 'assets','vendor','web') {
+    foreach ($folder in 'vendor','web') {
         Copy-Item -LiteralPath $folder -Destination $out -Recurse
     }
     Copy-Item src-tauri/target/release/fotora-native.exe "$out/Fotora.exe"

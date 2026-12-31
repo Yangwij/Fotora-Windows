@@ -14,7 +14,7 @@ Fotora 将多个本地文件夹中的照片和视频汇集到同一图库，支�
 Fotora 支持 64 位 Windows 10 和 Windows 11，依赖 Microsoft Edge WebView2 运行时。
 
 - **安装版**　运行 `Fotora-Setup-x64.exe`，按安装向导完成安装。
-- **便携版**　完整解压 `Fotora.Windows-x64.zip` 后运行 `Fotora.exe`。程序依赖同目录下的 `assets`、`vendor` 和 `web` 文件夹。
+- **便携版**　完整解压 `Fotora.Windows-x64.zip` 后运行 `Fotora.exe`。程序依赖同目录下的 `vendor` 和 `web` 文件夹。
 
 安装版和便携版默认将图库数据和设置保存在 `%LOCALAPPDATA%\Fotora Base`。仅复制便携版程序目录不会迁移图库数据和设置。
 
@@ -76,8 +76,7 @@ SHARP 可为单张照片生成视差效果，需配备兼容的 NVIDIA 显卡和
 | 目录 | 内容 |
 | --- | --- |
 | `src-tauri/` | Rust、Tauri 窗口、本地服务、SQLite 图库、媒体处理与测试 |
-| `web/` | 应用界面、照片墙、地图、编辑器和空间照片查看器 |
-| `assets/` | 应用图标 |
+| `web/` | 应用图标、界面、照片墙、地图、编辑器和空间照片查看器 |
 | `vendor/` | 随程序分发的媒体工具和运行库 |
 | `tools/dng-worker/` | Fotora 的 RAW 转 DNG 辅助程序源码 |
 | `tools/installer/` | Windows 安装脚本 |

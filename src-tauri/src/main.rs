@@ -418,7 +418,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     .collect();
     if !missing.is_empty() {
         let reason = format!(
-            "资源目录 {} 缺少 {}。请保留完整的 web、assets、vendor 目录，和程序一起复制。",
+            "资源目录 {} 缺少 {}。请保留完整的 web 和 vendor 目录，和程序一起复制。",
             base.display(),
             missing.join("、")
         );

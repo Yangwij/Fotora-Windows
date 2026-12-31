@@ -12,8 +12,8 @@ DefaultDirName={localappdata}\Programs\Fotora Base
 DisableProgramGroupPage=yes
 DisableDirPage=no
 WizardStyle=modern dynamic
-SetupIconFile=..\..\assets\fotora.ico
-UninstallDisplayIcon={app}\assets\fotora.ico
+SetupIconFile=..\..\web\fotora.ico
+UninstallDisplayIcon={app}\web\fotora.ico
 OutputDir=..\..\dist
 OutputBaseFilename=Fotora-Setup-x64
 Compression=lzma2/fast
@@ -32,14 +32,16 @@ Name: "zhCN"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
 [InstallDelete]
+Type: files; Name: "{app}\assets\fotora.ico"; Check: IsPreviousSharpInstall
+Type: dirifempty; Name: "{app}\assets"; Check: IsPreviousSharpInstall
 Type: files; Name: "{app}\fotora-desktop.exe"; Check: IsPreviousSharpInstall
 
 [Files]
 Source: "..\..\dist\Fotora\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{userprograms}\Fotora"; Filename: "{app}\Fotora.exe"; WorkingDir: "{app}"; IconFilename: "{app}\assets\fotora.ico"
-Name: "{userdesktop}\Fotora"; Filename: "{app}\Fotora.exe"; WorkingDir: "{app}"; IconFilename: "{app}\assets\fotora.ico"; Tasks: desktopicon
+Name: "{userprograms}\Fotora"; Filename: "{app}\Fotora.exe"; WorkingDir: "{app}"; IconFilename: "{app}\web\fotora.ico"
+Name: "{userdesktop}\Fotora"; Filename: "{app}\Fotora.exe"; WorkingDir: "{app}"; IconFilename: "{app}\web\fotora.ico"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\Fotora.exe"; WorkingDir: "{app}"; Description: "启动 Fotora"; Flags: nowait postinstall skipifsilent
