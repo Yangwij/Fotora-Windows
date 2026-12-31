@@ -55,7 +55,7 @@ Fotora 支持 64 位 Windows 10 和 Windows 11，依赖 Microsoft Edge WebView2 
 SHARP 可为单张照片生成视差效果，需配备兼容的 NVIDIA 显卡和支持 CUDA 的驱动。
 
 1. **下载解压**　[夸克网盘整包](https://pan.quark.cn/s/f2a754303c7f)直接解压，或按[GitHub 分卷说明](https://github.com/Yangwij/Fotora-SHARP/releases/latest)下载并合并解压。
-2. **配置环境**　在「设置」中开启「空间照片」，选择包含 `python.exe` 和 `sharp.pt` 的文件夹，等待显示「已就绪」。
+2. **配置环境**　在「设置」中开启「空间照片」，选择解压后的 `SHARP` 文件夹，等待显示「已就绪」。
 3. **查看照片**　打开照片，按 **V** 键生成空间照片。移动鼠标改变视角，再按 **V** 键退出。
 
 [Apple 模型许可](https://github.com/apple-aiml-research/ml-sharp/blob/main/LICENSE_MODEL)仅允许非商业科研和学术开发，禁止用于产品开发或商业用途。
