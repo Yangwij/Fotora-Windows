@@ -1,72 +1,89 @@
 <p align="center"><img src="web/icon.svg" width="88" alt="Fotora"></p>
 <h1 align="center">Fotora</h1>
-<p align="center"><strong>在 Windows 上整理、浏览和编辑本地照片与视频</strong></p>
+<p align="center"><strong>适用于 Windows 的本地照片与视频管理软件</strong></p>
 <p align="center">
   <a href="https://github.com/Yangwij/Fotora-Windows/releases/latest/download/Fotora-Setup-x64.exe">下载安装版</a> ·
   <a href="https://github.com/Yangwij/Fotora-Windows/releases/latest/download/Fotora.Windows-x64.zip">下载便携版</a> ·
   <a href="#从源码构建">从源码构建</a>
 </p>
 
-将本地文件夹添加到图库后，你可以按拍摄时间浏览照片，按拍摄设备筛选照片，也可以在地图上查看带有位置信息的照片。图库索引和缩略图保存在本机，整理照片无需上传原片。
+Fotora 将多个本地文件夹中的照片和视频汇集到同一图库，支持时间线浏览、相簿管理和照片编辑。地图视图按拍摄地点展示带有位置信息的照片。图库索引和缩略图保存在本机，无需上传原片。
 
-## 开始使用
+## 系统要求与安装
 
-适用于 Windows 10/11 x64，需要 Microsoft Edge WebView2 运行时。两种下载方式任选其一。
+Fotora 支持 64 位 Windows 10 和 Windows 11，依赖 Microsoft Edge WebView2 运行时。
 
-- **安装版**　运行 `Fotora-Setup-x64.exe`，按向导安装。
-- **便携版**　完整解压 ZIP，打开 `Fotora.exe`。移动时请一起保留 `assets`、`vendor` 和 `web`。
+- **安装版**　运行 `Fotora-Setup-x64.exe`，按安装向导完成安装。
+- **便携版**　完整解压 `Fotora.Windows-x64.zip` 后运行 `Fotora.exe`。程序依赖同目录下的 `assets`、`vendor` 和 `web` 文件夹。
 
-两种方式默认都将图库数据和设置保存在 `%LOCALAPPDATA%\Fotora Base`。复制便携版文件夹不会带走图库记录。页面上方的 **Code → Download ZIP** 下载的是开发源码。
+安装版和便携版默认将图库数据和设置保存在 `%LOCALAPPDATA%\Fotora Base`。仅复制便携版程序目录不会迁移图库数据和设置。
 
 ## 图库与相簿
 
-把同一次旅行的照片和视频放进相簿，用收藏和星级标记候选照片。图库支持按日期、媒体类型、相机和文件格式筛选，也能浏览常见 RAW 照片。可用格式取决于相机型号及解码器支持情况。
+图库支持按日期、媒体类型、拍摄设备和文件格式筛选照片与视频。相簿用于分组管理，收藏和星级评分用于标记照片。可预览的 RAW 格式取决于相机型号和解码器。
 
 [![图库中的缩略图、相簿侧栏和浏览工具](docs/images/screenshots/library.webp)](docs/images/screenshots/library.webp)
 
 ## 照片墙
 
-将一组照片铺满窗口，切换网格、等高行、等宽列、胶片或拼图布局。横竖构图混合时，可以调整照片在墙上的裁剪范围，也可以播放幻灯片。
+照片墙提供错落磁贴、嵌合拼图、纵向画廊和横向胶卷四种布局，支持调整照片的显示范围和播放幻灯片。
 
 [![不同画幅的旅行照片在照片墙中排列](docs/images/screenshots/photo-wall.webp)](docs/images/screenshots/photo-wall.webp)
 
 ## 地点足迹
 
-带有 GPS 信息的照片可以在地球视图中按地点浏览。放大地图、调整视角，再从底部胶片栏切换照片。在线地图图层需要联网。
+地图根据照片中的 GPS 坐标标注拍摄地点。地球视图展示照片的地理分布，底部胶片栏用于浏览所选区域的照片。在线地图图层需要网络连接。
 
-| 从地球视图寻找拍摄区域 | 放大后查看附近的照片 |
+| 地球视图 | 局部地图与照片胶片栏 |
 | --- | --- |
 | [![地球视图中的照片标记](docs/images/screenshots/locations-globe.webp)](docs/images/screenshots/locations-globe.webp) | [![倾斜地图与底部胶片栏](docs/images/screenshots/locations-detail.webp)](docs/images/screenshots/locations-detail.webp) |
 
-## 信息与编辑
+## 拍摄信息与照片编辑
 
-在信息卡中查看拍摄时间、相机、镜头和位置。可以校正拍摄时间与地点，裁剪、旋转和调整照片几何形状，再导出副本。批量重命名会改变磁盘上的文件名，操作前请检查目标名称。
+照片信息卡显示拍摄时间、相机型号、镜头和拍摄地点。Fotora 支持校正拍摄时间和位置，也支持对照片进行裁剪、旋转和几何调整，并将编辑结果导出为副本。
+
+批量重命名会直接修改磁盘上的文件名。
 
 [![照片信息卡与拍摄位置](docs/images/screenshots/photo-info.webp)](docs/images/screenshots/photo-info.webp)
 
-## 外观与空间照片
+## 外观与语言
 
-- **外观**　支持跟随系统、浅色和深色模式。主题可选原色、暖纸、雾岚和杏陶，界面可切换中文和 English。
-- **空间照片**　可选功能。需另备符合[模型许可](https://github.com/apple-aiml-research/ml-sharp/blob/main/LICENSE_MODEL)的完整 SHARP 环境、兼容的 NVIDIA 显卡和 CUDA 驱动。模型仅限许可规定的非商业科研用途。仓库和下载包均不含模型权重。已有兼容环境时，在设置中选择包含 `python.exe` 和 `sharp.pt` 的运行环境根目录，通过校验后在查看器中按 **V** 切换。普通图库功能无需配置此环境。
+界面支持中文和英文，提供原色、暖纸、雾岚和杏陶四种主题。浅色与深色模式可手动切换，也可跟随系统设置。
+
+## 空间照片
+
+空间照片功能通过 SHARP 生成具有视差效果的照片，支持随鼠标移动改变观察视角。常规图库功能无需配置 SHARP。
+
+- **运行环境**　需要完整的 SHARP 环境、兼容的 NVIDIA 显卡和 CUDA 驱动。仓库和下载包均不包含模型权重。
+- **配置与切换**　在设置中选择包含 `python.exe` 和 `sharp.pt` 的 SHARP 环境根目录。环境通过校验后，在照片查看器中按 **V** 键可切换空间照片模式。
+- **使用限制**　模型仅限[模型许可](https://github.com/apple-aiml-research/ml-sharp/blob/main/LICENSE_MODEL)规定的非商业科研用途。
 
 ## 从源码构建
 
-在 Windows x64 上准备 Rust 稳定版（MSVC 工具链）、Visual Studio C++ 桌面开发工具、Windows SDK 和 WebView2。首次构建需要下载 Cargo 依赖。在仓库根目录打开 PowerShell。
+构建环境为 Windows x64，依赖 Rust 稳定版（MSVC 工具链）、Visual Studio 的“使用 C++ 的桌面开发”工作负载、Windows SDK 和 WebView2 运行时。
+
+以下命令在仓库根目录的 PowerShell 中执行。首次构建时，Cargo 会下载缺少的依赖。
 
 ```powershell
 .\tools\package.ps1
 .\dist\Fotora\Fotora.exe
 ```
 
-打包脚本将 Rust 主程序和运行资源放入 `dist/Fotora`。再次打包前请移走旧输出目录。制作安装程序还需安装支持该脚本的 Inno Setup 并配备简体中文语言文件，使用编译器打开 `tools/installer/Fotora.iss` 即可。测试及单独编译说明见 [开发文档](src-tauri/README.md)。
+`tools/package.ps1` 编译 Rust 主程序并将运行文件复制到 `dist/Fotora`。如果该目录已存在，脚本会停止打包。重新打包前需将原目录移至其他位置。
+
+制作安装包还需安装 Inno Setup 和简体中文语言文件 `ChineseSimplified.isl`，然后用 Inno Setup 编译 `tools/installer/Fotora.iss`。单独编译和测试的步骤见[开发文档](src-tauri/README.md)。
+
+### 源码目录
 
 | 目录 | 内容 |
 | --- | --- |
 | `src-tauri/` | Rust、Tauri 窗口、本地服务、SQLite 图库、媒体处理与测试 |
-| `web/` | 浏览器界面、照片墙、地图、编辑器和空间照片查看器 |
+| `web/` | 应用界面、照片墙、地图、编辑器和空间照片查看器 |
 | `assets/` | 应用图标 |
 | `vendor/` | 随程序分发的媒体工具和运行库 |
 | `tools/dng-worker/` | Fotora 的 RAW 转 DNG 辅助程序源码 |
 | `tools/installer/` | Windows 安装脚本 |
 
-本仓库公开项目源码，未为 Fotora 主程序授予开源许可证。各第三方组件保留各自的许可，详见[第三方组件说明](THIRD_PARTY_NOTICES.md)。
+## 许可说明
+
+Fotora 主程序的源代码已公开，项目未授予开源许可。第三方组件适用各自的许可条款，详见[第三方组件说明](THIRD_PARTY_NOTICES.md)。
