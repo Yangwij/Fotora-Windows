@@ -46,10 +46,6 @@ Fotora 支持 64 位 Windows 10 和 Windows 11，依赖 Microsoft Edge WebView2 
 
 [![照片信息卡与拍摄位置](docs/images/screenshots/photo-info.webp)](docs/images/screenshots/photo-info.webp)
 
-## 外观与语言
-
-界面支持中文和英文，提供原色、暖纸、雾岚和杏陶四种主题。浅色与深色模式可手动切换，也可跟随系统设置。
-
 ## 空间照片
 
 SHARP 可为单张照片生成视差效果，需配备兼容的 NVIDIA 显卡和支持 CUDA 的驱动。
