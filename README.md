@@ -52,11 +52,14 @@ Fotora 支持 64 位 Windows 10 和 Windows 11，依赖 Microsoft Edge WebView2 
 
 ## 空间照片
 
-空间照片功能通过 SHARP 生成具有视差效果的照片，支持随鼠标移动改变观察视角。常规图库功能无需配置 SHARP。
+空间照片视图用于研究单张照片的三维重建与视差效果。移动鼠标可改变观察视角。常规图库功能无需配置 SHARP。
 
-- **运行环境**　需要完整的 SHARP 环境、兼容的 NVIDIA 显卡和 CUDA 驱动。仓库和下载包均不包含模型权重。
-- **配置与切换**　在设置中选择包含 `python.exe` 和 `sharp.pt` 的 SHARP 环境根目录。环境通过校验后，在照片查看器中按 **V** 键可切换空间照片模式。
-- **使用限制**　模型仅限[模型许可](https://github.com/apple-aiml-research/ml-sharp/blob/main/LICENSE_MODEL)规定的非商业科研用途。
+**模型仅限非商业科学研究和学术开发。** [Apple 模型许可](https://github.com/apple-aiml-research/ml-sharp/blob/main/LICENSE_MODEL)明确排除产品开发、商业利用及在商业产品或服务中的使用。
+
+[下载 Fotora SHARP 科研运行环境](https://github.com/Yangwij/Fotora-SHARP/releases/latest) · [解压说明与许可](https://github.com/Yangwij/Fotora-SHARP#readme)
+
+- **运行环境**　需要兼容的 NVIDIA 显卡和 CUDA 驱动。Fotora 安装版和便携版均不包含模型权重。独立科研环境包含七个压缩文件，共约 4.09 GiB。
+- **配置与切换**　将各包解压至同一目录，在设置中选择包含 `python.exe` 和 `sharp.pt` 的 `SHARP` 文件夹。校验通过后，在照片查看器中按 **V** 键可切换空间照片模式。
 
 ## 从源码构建
 
